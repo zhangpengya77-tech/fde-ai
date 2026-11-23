@@ -691,6 +691,10 @@ def create_app(*, vision_adapter=None, session_store=None, rag_adapter=None, gen
         Route("/platform/", django_portal_proxy, methods=["GET", "POST"]),
         Route("/platform/{portal_path:path}", django_portal_proxy, methods=["GET", "POST"]),
         Route("/static/{portal_path:path}", django_portal_proxy, methods=["GET"]),
+        # 2026-11-24：FDE-GCS 地面站（Django gcs_portal，/gcs/ 與 /gcs/compat/ 平板相容性頁）。
+        # 只做透明代理；FDE-GCS 自己的登入、期別與功能開關檢查都在 Django 端，SITL Gateway 不經此對外。
+        Route("/gcs/", django_portal_proxy, methods=["GET", "POST"]),
+        Route("/gcs/{portal_path:path}", django_portal_proxy, methods=["GET", "POST"]),
         # /platform/eagle（Django 頁）把 RAG／語音問答改寫到 Django 的 /api/public/*，
         # 由 Django 做 CSRF 與限流後再轉給 AI 服務；未代理時這些請求在此 404。
         Route("/api/public/{portal_path:path}", django_portal_proxy, methods=["POST"]),
