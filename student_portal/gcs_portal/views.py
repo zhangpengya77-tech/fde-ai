@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .access import ALLOWED, ANONYMOUS, DISABLED, NOT_IN_COHORT, UNVERIFIED, evaluate_access
+from .access import ALLOWED, ANONYMOUS, DISABLED, NOT_IN_COHORT, UNVERIFIED, evaluate_access, gcs_enabled
 
 # 只允許同源資源；不允許 inline script／style、第三方 CDN、被嵌入框架。
 # connect-src 預設只有同源；P4 設定 SITL Gateway 後，page_csp() 只額外加入 Gateway 與考照場景兩個來源。
@@ -82,3 +82,14 @@ def gcs_home(request):
                "sitl_sim_url": settings.FDE_GCS_SIM_URL if sitl_enabled() else ""}
     response = render(request, "gcs_portal/home.html", context)
     return _secure(response, page_csp())
+
+
+@never_cache
+@require_GET
+def gcs_tablet_compat(request):
+    """平板版 P0：瀏覽器相容性實測頁。
+    不需登入（頁面只在瀏覽器本地偵測、不讀任何學員資料、不連飛控、不上傳結果），
+    但仍受 Feature Flag 控制：FDE-GCS 關閉時一樣回 404。"""
+    if not gcs_enabled():
+        raise Http404
+    return _secure(render(request, "gcs_portal/tablet_compat.html"))
