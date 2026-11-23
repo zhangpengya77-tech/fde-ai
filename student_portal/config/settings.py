@@ -121,6 +121,8 @@ INSTALLED_APPS = [
     'learning.apps.LearningConfig',
     # 2026-11-18：課程諮詢（獨立資料庫，見下方 DATABASES['inquiries'] 與 DATABASE_ROUTERS）
     'inquiries.apps.InquiriesConfig',
+    # 2026-11-24：FDE-GCS 地面站（Web 1.0＋SITL 艦隊＋平板版），受 FDE_GCS_ENABLED 控制
+    'gcs_portal.apps.GcsPortalConfig',
 ]
 
 MIDDLEWARE = [
@@ -147,6 +149,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'gcs_portal.context_processors.gcs_entry',
             ],
         },
     },
@@ -302,6 +305,25 @@ VISION_DEMO_SIMULATION_ENABLED = os.environ.get(
 #   FDE_MODULE_MP_GROUND_STATION_ENABLED / FDE_MODULE_MP_GROUND_STATION_URL
 #   FDE_MODULE_HQGC_ASSESSMENT_ENABLED  / FDE_MODULE_HQGC_ASSESSMENT_URL
 # 注意：entry_url 只能是基礎網址，不得夾帶登入 Token、學生個資等敏感參數。
+# FDE-GCS Web 1.0（FDE-AI 地面站）Feature Flag。
+# 預設關閉：入口不顯示、/gcs/ 回 404。設 FDE_GCS_ENABLED=0 即可一鍵關閉。
+# 學員只有在 FDE_GCS_COHORTS 指定的期別（逗號分隔，例如 2026-06）中才看得到；教師開啟後即可使用。
+FDE_GCS_ENABLED = os.environ.get('FDE_GCS_ENABLED', '') == '1'
+FDE_GCS_COHORTS = frozenset(
+    item.strip()
+    for item in os.environ.get('FDE_GCS_COHORTS', '').split(',')
+    if item.strip()
+)
+# FDE-GCS P4／S6：多機 SITL 仿真。沒有設定金鑰時，仿真區塊顯示「未設定」，不簽發任何票證。
+# 金鑰需與 gcs-gateway 的 FDE_GCS_GATEWAY_SECRET 相同；Gateway 只連本機 SITL，不連真實飛控。
+FDE_GCS_GATEWAY_SECRET = os.environ.get('FDE_GCS_GATEWAY_SECRET', '')
+FDE_GCS_GATEWAY_URL = os.environ.get('FDE_GCS_GATEWAY_URL', 'ws://127.0.0.1:8261')
+FDE_GCS_GATEWAY_REVOKE_URL = os.environ.get('FDE_GCS_GATEWAY_REVOKE_URL', 'http://127.0.0.1:8361/revoke')
+FDE_GCS_SIM_URL = os.environ.get('FDE_GCS_SIM_URL', 'http://127.0.0.1:8252/?mode=exam&engine=sitl_follow&embed=1')
+# 只有「本機一鍵啟動器」會設定（每次隨機）；正式站不要設定。設定後 /gcs/local-login/<代碼>/ 才存在，且只接受本機、只能用一次。
+FDE_GCS_LOCAL_LAUNCH_TOKEN = os.environ.get('FDE_GCS_LOCAL_LAUNCH_TOKEN', '')
+FDE_GCS_LOCAL_PILOT = os.environ.get('FDE_GCS_LOCAL_PILOT', 'local-pilot@fde-gcs.local')
+
 FDE_EXTERNAL_MODULES = {
     module_id: {
         'enabled': os.environ.get('FDE_MODULE_{}_ENABLED'.format(module_id), '') == '1',

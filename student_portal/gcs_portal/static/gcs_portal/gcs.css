@@ -1,0 +1,439 @@
+/* FDE-GCS Web 1.0 — 沿用 REA 重建版的設計變數，FDE-AI 自行設計，不使用第三方圖示或字型。 */
+.gcs-root {
+  --bg: #0f141a;
+  --panel: #151c24;
+  --line: #273340;
+  --fg: #e7edf3;
+  --muted: #9aa7b4;
+  --acc: #2fb4ff;
+  --ok: #2ec27e;
+  --warn: #f4c430;
+  --bad: #e63946;
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.gcs-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.gcs-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.gcs-brand small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.gcs-mark {
+  background: var(--acc);
+  color: #04131d;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 800;
+}
+
+.gcs-header-links {
+  display: flex;
+  gap: 8px;
+}
+
+.gcs-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.gcs-chip-link {
+  text-decoration: none;
+}
+
+.gcs-chip-link:hover,
+.gcs-chip-link:focus-visible {
+  border-color: var(--acc);
+}
+
+.gcs-modebar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  background: #2b2610;
+  color: var(--warn);
+}
+
+.gcs-modebar[data-mode="real"] {
+  background: #2d1216;
+  color: #ff8a93;
+}
+
+.gcs-modebar[data-mode="sitl"] {
+  background: #0f2333;
+  color: var(--acc);
+}
+
+.gcs-modebar span {
+  color: var(--fg);
+}
+
+.gcs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 20px;
+}
+
+.gcs-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.gcs-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.gcs-panel h2 span {
+  color: var(--acc);
+  font-size: 12px;
+  border: 1px solid var(--acc);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.gcs-panel p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.gcs-note {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.gcs-mode-select {
+  display: flex;
+  gap: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+}
+
+.gcs-mode-select legend {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gcs-facts {
+  display: grid;
+  grid-template-columns: 9em 1fr;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+}
+
+.gcs-facts dt {
+  color: var(--muted);
+}
+
+.gcs-facts dd {
+  margin: 0;
+}
+
+.gcs-telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.gcs-telemetry div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.gcs-telemetry dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gcs-telemetry dd {
+  margin: 4px 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.gcs-telemetry small {
+  color: #5f6d7a;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.gcs-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.gcs-actions button {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font: inherit;
+}
+
+.gcs-actions button:disabled {
+  color: #5f6d7a;
+  cursor: not-allowed;
+}
+
+.gcs-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 12px;
+}
+
+.gcs-table th,
+.gcs-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 6px;
+  text-align: left;
+}
+
+.gcs-table th {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.gcs-desktop-only {
+  display: none;
+  margin: 20px;
+  padding: 12px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  color: var(--warn);
+}
+
+.gcs-denied {
+  max-width: 520px;
+  margin: 15vh auto;
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+@media (max-width: 1279px) {
+  .gcs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .gcs-desktop-only {
+    display: block;
+  }
+
+  .gcs-grid {
+    display: none;
+  }
+}
+
+/* P2：連線狀態、即時數值、參數表 */
+.gcs-facts select,
+.gcs-search {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+.gcs-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+}
+
+.gcs-actions button:not(:disabled) {
+  border-color: var(--acc);
+  color: var(--acc);
+  cursor: pointer;
+}
+
+.gcs-link-message {
+  color: var(--fg);
+  font-size: 13px;
+}
+
+#gcsHeartbeat[data-state="ok"] { color: var(--ok); }
+#gcsHeartbeat[data-state="waiting"],
+#gcsHeartbeat[data-state="stale"] { color: var(--warn); }
+#gcsHeartbeat[data-state="lost"] { color: var(--bad); }
+
+.gcs-telemetry dd.gcs-live {
+  color: var(--fg);
+}
+
+.gcs-table-wrap {
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0 0 12px;
+}
+
+.gcs-table-wrap .gcs-table {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.gcs-table tr.gcs-changed td {
+  color: var(--warn);
+}
+
+/* P3：寫入申請 */
+.gcs-mini {
+  background: transparent;
+  color: var(--acc);
+  border: 1px solid var(--acc);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.gcs-subpanel {
+  border: 1px solid var(--acc);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 0 0 12px;
+}
+
+.gcs-subpanel h3,
+.gcs-h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.gcs-subpanel input[type="number"] {
+  width: 8em;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+.gcs-check {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--warn);
+}
+
+.gcs-checklist,
+.gcs-requests {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.gcs-checklist li[data-ok="true"] { color: var(--ok); }
+.gcs-checklist li[data-ok="false"] { color: var(--bad); }
+
+.gcs-requests li {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  font-size: 13px;
+}
+
+.gcs-requests li span { color: var(--muted); }
+.gcs-requests li[data-status="APPROVED"] span { color: var(--acc); }
+.gcs-requests li[data-status="APPLIED"] span { color: var(--ok); }
+.gcs-requests li[data-status="FAILED"] span,
+.gcs-requests li[data-status="REJECTED"] span { color: var(--bad); }
+.gcs-requests .gcs-actions { margin: 6px 0 0; }
+
+/* P5：AI 助教、成果 */
+.gcs-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline dotted var(--muted);
+  cursor: pointer;
+}
+
+.gcs-link:hover,
+.gcs-link:focus-visible {
+  color: var(--acc);
+}
+
+.gcs-ai-answer {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.gcs-results-actions select,
+#gcsExportCohort {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+#gcsTaskCard li[data-ok="false"] {
+  color: var(--muted);
+}
+
+/* Web 1.1：教師待批准提醒 */
+.gcs-attention {
+  color: var(--warn);
+}
+
+/* P4／S6：多機仿真與編隊（考照場景 3D 嵌在右側） */
+.gcs-panel-wide { grid-column: 1 / -1; }
+.gcs-sitl-layout { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.4fr); gap: 16px; align-items: start; }
+.gcs-sitl-scene iframe { width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+.gcs-sitl-controls { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 12px 0; display: grid; gap: 8px; }
+.gcs-sitl-controls[disabled] { opacity: .55; }
+.gcs-sitl-controls label { display: flex; gap: 8px; align-items: center; color: var(--muted); }
+.gcs-sitl-controls input, .gcs-sitl-controls select { width: 8em; }
+#gcsSitlLink[data-state="connected"] { color: var(--ok); }
+#gcsSitlLink[data-state="connecting"] { color: var(--warn); }
+#gcsSitlLink[data-state="disconnected"] { color: var(--bad); }
+#gcsSitlJob[data-ok="false"] { color: var(--bad); }
+#gcsSitlFleet tr[data-online="false"] { color: var(--muted); }
+@media (max-width: 1100px) { .gcs-sitl-layout { grid-template-columns: 1fr; } }

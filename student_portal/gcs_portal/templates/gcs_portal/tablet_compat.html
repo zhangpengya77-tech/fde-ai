@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- FDE-GCS 平板版 P0：瀏覽器相容性實測頁（不需登入、不連飛控、不送任何資料） -->
+  <meta name="robots" content="noindex">
+  <title>FDE-GCS 平板相容性測試</title>
+  <link rel="stylesheet" href="{% static 'gcs_portal/tablet/compat.css' %}">
+  <script type="module" src="{% static 'gcs_portal/tablet/compat.js' %}"></script>
+</head>
+<body>
+  <main class="compat-wrap">
+    <header class="compat-head">
+      <h1>FDE-GCS 平板相容性測試<small>偵測時間：<span id="compatTime">—</span>｜結果只顯示在這台裝置，不會上傳</small></h1>
+      <div class="compat-actions">
+        <button type="button" class="compat-btn" id="compatCopy">複製結果（JSON）</button>
+        <button type="button" class="compat-btn ghost" id="compatAgain">重新偵測</button>
+      </div>
+    </header>
+    <p class="compat-msg" id="compatMsg" role="status" aria-live="polite"></p>
+
+    <section class="compat-card" aria-labelledby="planTitle">
+      <h2 id="planTitle">依這台裝置，平板版會提供的模式</h2>
+      <ul class="compat-plan" id="compatPlan"></ul>
+    </section>
+
+    <section class="compat-card compat-real" id="compatReal" hidden>
+      <h2>這台裝置無法用 USB 直接連飛控</h2>
+      <p>瀏覽器沒有 Web Serial（或不是安全連線），所以不會顯示「真機模式」。要連真機，請改用 Windows 電腦的 Chrome 或 Edge 開啟 FDE-GCS；平板仍可使用模擬模式與回放模式。</p>
+    </section>
+
+    <section class="compat-card" aria-labelledby="tableTitle">
+      <h2 id="tableTitle">偵測結果（請整頁截圖回報）</h2>
+      <div class="compat-table-wrap">
+        <table class="compat">
+          <thead><tr><th>項目</th><th>結果</th><th>數值</th><th>說明</th></tr></thead>
+          <tbody id="compatRows"><tr><td colspan="4">偵測中…（若一直停在這裡，代表此瀏覽器不支援 JavaScript 模組）</td></tr></tbody>
+        </table>
+      </div>
+      <textarea id="compatJson" readonly hidden aria-label="偵測結果 JSON"></textarea>
+    </section>
+  </main>
+</body>
+</html>

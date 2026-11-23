@@ -1,0 +1,213 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FDE-AI 地面站（FDE-GCS）</title>
+  <link rel="stylesheet" href="{% static 'gcs_portal/gcs.css' %}">
+  <script type="module" src="{% static 'gcs_portal/gcs.js' %}"></script>
+  <script type="module" src="{% static 'gcs_portal/sitl.js' %}"></script>
+</head>
+<body class="gcs-root" data-gcs-role="{{ gcs_role }}" data-csrf="{{ csrf_token }}">
+  <header class="gcs-header">
+    <a class="gcs-brand" href="{% url 'learning:platform' %}"><span class="gcs-mark">FDE</span><span>FDE-AI 地面站<small>FDE-GCS Web 1.0</small></span></a>
+    <div class="gcs-header-links">
+      {% if gcs_role == "teacher" %}<span class="gcs-chip">教師</span>{% else %}<span class="gcs-chip">學員 · {{ user.student_profile.public_user_id }}</span>{% endif %}
+      <a class="gcs-chip gcs-chip-link" href="{% url 'learning:platform' %}">回學習平台</a>
+    </div>
+  </header>
+
+  <div class="gcs-modebar" id="gcsModeBar" data-mode="demo" role="status" aria-live="polite">
+    <strong id="gcsModeLabel">DEMO 介面</strong>
+    <span id="gcsModeDetail">目前未連線任何飛控。畫面上沒有真實遙測，也沒有用假資料冒充遙測。</span>
+  </div>
+
+  <p class="gcs-desktop-only">FDE-GCS 第一版只支援 Windows 桌面版 Chrome／Edge，請改用電腦開啟。</p>
+
+  <main class="gcs-grid">
+    <section class="gcs-panel" id="gcs-connection" aria-labelledby="gcs-connection-title">
+      <h2 id="gcs-connection-title"><span>01</span>連線管理</h2>
+      <fieldset class="gcs-mode-select">
+        <legend>連線模式</legend>
+        <label><input type="radio" name="gcs-mode" value="real"> 真機（USB）</label>
+        <label><input type="radio" name="gcs-mode" value="sitl"> 仿真（SITL）</label>
+      </fieldset>
+      <dl class="gcs-facts">
+        <dt>瀏覽器 Web Serial</dt><dd id="gcsSerialSupport">檢查中…</dd>
+        <dt>COM 埠</dt><dd>使用者每次手動選擇，不自動掃描、不記住授權</dd>
+        <dt><label for="gcsBaud">Baud Rate</label></dt>
+        <dd><select id="gcsBaud"><option value="57600">57600</option><option value="115200" selected>115200（USB 預設）</option><option value="921600">921600</option></select></dd>
+        <dt>Heartbeat</dt><dd id="gcsHeartbeat" data-state="disconnected">未連線</dd>
+        <dt>System ID／Component ID</dt><dd id="gcsIds">—</dd>
+      </dl>
+      <div class="gcs-actions">
+        <button type="button" id="gcsConnect" disabled>選擇 USB 並連線</button>
+        <button type="button" id="gcsDisconnect" disabled>中斷</button>
+      </div>
+      <p class="gcs-link-message" id="gcsLinkMessage" role="status" aria-live="polite">請先選擇連線模式。</p>
+      <p class="gcs-note">使用真機前，請先關閉 Mission Planner、QGC 等其他地面站，一個 COM 埠同一時間只能給一個程式使用。</p>
+    </section>
+
+    <section class="gcs-panel" id="gcs-dashboard" aria-labelledby="gcs-dashboard-title">
+      <h2 id="gcs-dashboard-title"><span>02</span>飛控儀表板</h2>
+      <dl class="gcs-telemetry">
+        <div><dt>飛控類型</dt><dd data-key="vehicle">—</dd><small>HEARTBEAT</small></div>
+        <div><dt>韌體版本</dt><dd data-key="firmware">—</dd><small>AUTOPILOT_VERSION</small></div>
+        <div><dt>飛行模式</dt><dd data-key="mode">—</dd><small>HEARTBEAT</small></div>
+        <div><dt>ARM 狀態</dt><dd data-key="armed">—</dd><small>HEARTBEAT</small></div>
+        <div><dt>電池</dt><dd data-key="battery">—</dd><small>SYS_STATUS</small></div>
+        <div><dt>GPS／衛星數</dt><dd data-key="gps">—</dd><small>GPS_RAW_INT</small></div>
+        <div><dt>高度</dt><dd data-key="altitude">—</dd><small>GLOBAL_POSITION_INT</small></div>
+        <div><dt>Roll／Pitch／Yaw</dt><dd data-key="attitude">—</dd><small>ATTITUDE</small></div>
+        <div><dt>遙測更新時間</dt><dd data-key="updated">—</dd><small>本機時鐘</small></div>
+      </dl>
+      <p class="gcs-note">所有數值都必須來自真實 MAVLink 訊息；超過 2 秒沒更新的數值會變灰，不保留舊值。真機模式沒有 ARM、切換模式、起飛等控制按鈕。</p>
+    </section>
+
+    <section class="gcs-panel" id="gcs-params" aria-labelledby="gcs-params-title">
+      <h2 id="gcs-params-title"><span>03</span>參數管理</h2>
+      <div class="gcs-actions">
+        <button type="button" id="gcsParamRead" disabled>讀取全部參數</button>
+        <button type="button" id="gcsParamExport" disabled>匯出備份</button>
+      </div>
+      <p class="gcs-link-message" id="gcsParamProgress" role="status" aria-live="polite">尚未連線。</p>
+      <input class="gcs-search" id="gcsParamSearch" type="search" placeholder="搜尋參數名稱，例如 ATC_RAT" aria-label="搜尋參數" disabled>
+      <div class="gcs-table-wrap">
+        <table class="gcs-table">
+          <thead><tr><th>參數</th><th>原始值</th><th>目前值</th><th>型別</th><th>操作</th></tr></thead>
+          <tbody id="gcsParamBody"><tr><td colspan="5">尚未連線，沒有參數資料。</td></tr></tbody>
+        </table>
+      </div>
+      <section class="gcs-subpanel" id="gcsWriteForm" hidden aria-labelledby="gcsWriteTitle">
+        <h3 id="gcsWriteTitle">申請修改 <span id="gcsWriteParam"></span></h3>
+        <p class="gcs-note" id="gcsWriteRange"></p>
+        <dl class="gcs-facts">
+          <dt>目前值</dt><dd id="gcsWriteOld">—</dd>
+          <dt><label for="gcsWriteNew">新值</label></dt><dd><input id="gcsWriteNew" type="number" step="any" inputmode="decimal"></dd>
+        </dl>
+        <label class="gcs-check"><input type="checkbox" id="gcsWriteAck"> 我確認已拆下螺旋槳、已斷開動力電池</label>
+        <div class="gcs-actions">
+          <button type="button" id="gcsWriteSubmit" disabled>送出申請給教師</button>
+          <button type="button" id="gcsWriteClose" disabled>取消</button>
+        </div>
+        <p class="gcs-link-message" id="gcsWriteMessage" role="status" aria-live="polite"></p>
+      </section>
+      <section class="gcs-subpanel" id="gcsApplyPanel" hidden aria-labelledby="gcsApplyTitle">
+        <h3 id="gcsApplyTitle">寫入前檢查</h3>
+        <ul class="gcs-checklist" id="gcsChecklist"></ul>
+        <label class="gcs-check"><input type="checkbox" id="gcsApplyAck"> 我再次確認：螺旋槳已拆下、動力電池已斷開</label>
+        <div class="gcs-actions">
+          <button type="button" id="gcsApplyGo" disabled>確認寫入飛控</button>
+          <button type="button" id="gcsApplyClose" disabled>取消</button>
+        </div>
+        <p class="gcs-link-message" id="gcsApplyMessage" role="status" aria-live="polite"></p>
+      </section>
+      <h3 class="gcs-h3" id="gcsRequestTitle">寫入申請紀錄</h3>
+      <ul class="gcs-requests" id="gcsRequestList"><li>尚無申請。</li></ul>
+      <p class="gcs-note">「原始值」是這次連線第一次讀到的值；再讀一次時，有變化的參數會標示出來。寫入只開放白名單內的 PID 參數，每次都要教師批准，並且必須：已上鎖（Disarmed）、連線正常、已勾選「已拆槳、已斷電池」、二次確認；寫入後一定讀回驗證。</p>
+    </section>
+
+    <section class="gcs-panel gcs-panel-wide" id="gcs-sitl" aria-labelledby="gcs-sitl-title" data-sitl-enabled="{{ sitl_enabled|yesno:'1,0' }}" data-sim-url="{{ sitl_sim_url }}">
+      <h2 id="gcs-sitl-title"><span>04</span>多機仿真與編隊（SITL）</h2>
+      {% if sitl_enabled %}
+      <div class="gcs-sitl-layout">
+        <div class="gcs-sitl-side">
+          <dl class="gcs-facts">
+            <dt>仿真連線</dt><dd id="gcsSitlLink" data-state="disconnected">未連線</dd>
+            <dt>權限</dt><dd id="gcsSitlScope">—</dd>
+            <dt>目前工作</dt><dd id="gcsSitlJob">—</dd>
+            <dt>隊形誤差</dt><dd id="gcsSitlFormErr">—</dd>
+          </dl>
+          <div class="gcs-actions">
+            <button type="button" id="gcsSitlConnect">連線仿真（唯讀）</button>
+            {% if gcs_role == "teacher" %}<button type="button" id="gcsSitlControl" disabled>取得控制權（10 分鐘）</button>{% endif %}
+          </div>
+          <div class="gcs-table-wrap">
+            <table class="gcs-table">
+              <thead><tr><th>機</th><th>模式</th><th>解鎖</th><th>高度</th><th>速度</th><th>電量</th><th>GPS</th></tr></thead>
+              <tbody id="gcsSitlFleet"><tr><td colspan="7">尚未連線。</td></tr></tbody>
+            </table>
+          </div>
+          {% if gcs_role == "teacher" %}
+          <fieldset class="gcs-sitl-controls" id="gcsSitlControls" disabled>
+            <legend>多機控制（教師）</legend>
+            <label>高度 m <input id="gcsSitlAlt" type="number" min="3" max="30" step="1" value="8"></label>
+            <div class="gcs-actions">
+              <button type="button" data-sitl-cmd="takeoff">一鍵起飛</button>
+              <button type="button" data-sitl-cmd="mission_start">開始任務</button>
+              <button type="button" data-sitl-cmd="brake">原地停住</button>
+              <button type="button" data-sitl-cmd="land">全部降落</button>
+              <button type="button" data-sitl-cmd="rtl">全部返航</button>
+            </div>
+            <label>隊形 <select id="gcsSitlShape"><option value="line">一字</option><option value="triangle" selected>三角</option><option value="column">縱隊</option></select></label>
+            <label>間距 m <input id="gcsSitlSpacing" type="number" min="2" max="20" step="0.5" value="3"></label>
+            <label>朝向 ° <input id="gcsSitlHeading" type="number" min="0" max="359" step="5" value="0"></label>
+            <label>航線 <select id="gcsSitlPath"><option value="square">正方形（領航機帶隊）</option><option value="hold">原地保持隊形</option></select></label>
+            <div class="gcs-actions">
+              <button type="button" data-sitl-cmd="formation">開始編隊</button>
+              <button type="button" id="gcsSitlRevoke">撤銷所有控制權並停住</button>
+            </div>
+          </fieldset>
+          {% endif %}
+          <p class="gcs-link-message" id="gcsSitlMessage" role="status" aria-live="polite">按「連線仿真」查看多機遙測。</p>
+        </div>
+        <div class="gcs-sitl-scene">
+          <iframe id="gcsSitlScene" title="考照場景（多機 3D 顯示）" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin"></iframe>
+          <p class="gcs-note">考照場景只顯示 SITL 的位置與姿態（唯讀），隊形目標圈與過近警告會同步出現。</p>
+        </div>
+      </div>
+      <p class="gcs-note">仿真只連本機 ArduPilot SITL，絕不連接真實飛控。學員只能看；控制需要教師的短效控制憑證，到期或撤銷後立即失效。開始任務時會先起飛再切 AUTO，航線不必以 TAKEOFF 開頭。</p>
+      {% else %}
+      <dl class="gcs-facts">
+        <dt>仿真連線</dt><dd>尚未設定（需要 SITL Gateway 金鑰）</dd>
+      </dl>
+      <p class="gcs-note">上傳與執行任務需要教師授權的短效控制憑證；唯讀憑證不能用來控制。</p>
+      {% endif %}
+    </section>
+
+    <section class="gcs-panel" id="gcs-ai" aria-labelledby="gcs-ai-title">
+      <h2 id="gcs-ai-title"><span>05</span>AI 調參助教</h2>
+      <p id="gcsAiIntro">讀取參數後，在參數表點參數名稱，這裡會顯示用途、目前值、安全範圍與風險。</p>
+      <div id="gcsAiCard" hidden>
+        <h3 class="gcs-h3" id="gcsAiName"></h3>
+        <dl class="gcs-facts">
+          <dt>目前值</dt><dd id="gcsAiValue">—</dd>
+          <dt>允許範圍</dt><dd id="gcsAiRange">—</dd>
+          <dt>用途</dt><dd id="gcsAiPurpose">—</dd>
+          <dt>調高</dt><dd id="gcsAiHigher">—</dd>
+          <dt>調低</dt><dd id="gcsAiLower">—</dd>
+          <dt>注意</dt><dd id="gcsAiRisk">—</dd>
+        </dl>
+        <p class="gcs-note" id="gcsAiSource"></p>
+        <div class="gcs-actions"><button type="button" id="gcsAiAsk" disabled>問 AI 助教</button></div>
+        <p class="gcs-ai-answer" id="gcsAiAnswer" role="status" aria-live="polite"></p>
+      </div>
+      <p class="gcs-note">AI 只提供建議，不會寫入飛控；這個區塊沒有任何「套用」按鈕。要修改參數，請在參數表按「申請修改」，由教師批准後才能寫入。</p>
+    </section>
+
+    <section class="gcs-panel" id="gcs-results" aria-labelledby="gcs-results-title">
+      <h2 id="gcs-results-title"><span>06</span>學員成果</h2>
+      <h3 class="gcs-h3">任務卡</h3>
+      <ul class="gcs-checklist" id="gcsTaskCard"><li>讀取中…</li></ul>
+      <div class="gcs-actions">
+        <button type="button" id="gcsBackupUpload" disabled>上傳目前參數備份</button>
+        <select id="gcsExportCohort" aria-label="匯出班級" hidden></select>
+        <button type="button" id="gcsExport" disabled hidden>匯出班級成果 CSV</button>
+      </div>
+      <p class="gcs-link-message" id="gcsResultMessage" role="status" aria-live="polite"></p>
+      <h3 class="gcs-h3">參數備份</h3>
+      <ul class="gcs-requests" id="gcsBackupList"><li>尚無備份。</li></ul>
+      <div class="gcs-subpanel" id="gcsDiff" hidden>
+        <h3 class="gcs-h3" id="gcsDiffTitle">差異報告</h3>
+        <div class="gcs-table-wrap">
+          <table class="gcs-table">
+            <thead><tr><th>參數</th><th>前一份</th><th>這一份</th></tr></thead>
+            <tbody id="gcsDiffBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <p class="gcs-note">紀錄只在學員主動上傳後保存，只有本人和所屬班級教師看得到；不保存 USB 裝置識別資訊。</p>
+    </section>
+  </main>
+</body>
+</html>

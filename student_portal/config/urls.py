@@ -21,5 +21,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     # 2026-11-18：課程諮詢（官網表單 API 與教師後台頁）
     path('', include('inquiries.urls')),
+    # 2026-11-24：FDE-GCS 地面站（Web 1.0＋SITL 艦隊＋平板版），受 FDE_GCS_ENABLED 控制
+    path('gcs/', include('gcs_portal.urls')),
     path('', include('learning.urls')),
 ]
