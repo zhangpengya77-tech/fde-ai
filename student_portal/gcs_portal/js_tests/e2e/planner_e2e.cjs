@@ -96,6 +96,23 @@ async function mockCaa(page) {
   check('錯誤匯入不改動原任務', (await page.evaluate(() => window.__fdePlanner.mission.items.length)) === 5);
   await page.click('#plDialog button'); fs.unlinkSync(bad);
 
+  // 雲端任務（P4）：存到雲端 → 列表出現 → 改名再存（同一筆更新）→ 新任務 → 從雲端開啟還原 → 刪除
+  // 先前留下的一次性 dialog 監聽會和這裡衝突：統一改成一個「確認對話框一律接受」的監聽
+  page.removeAllListeners('dialog'); page.on('dialog', d => d.accept().catch(() => {}));
+  const cloudCount = () => page.locator('#plCloudList [data-cloud="open"]').count();
+  const before0 = await cloudCount();
+  await page.fill('#plTitle', 'E2E雲端任務'); await page.dispatchEvent('#plTitle', 'change');
+  await page.click('#plCloudSave'); await page.waitForFunction(n => document.querySelectorAll('#plCloudList [data-cloud="open"]').length > n, before0);
+  check('存到雲端後列表多一筆', (await cloudCount()) === before0 + 1);
+  await page.click('#plCloudSave'); await page.waitForTimeout(600);
+  check('再存一次是更新同一筆（不重複）', (await cloudCount()) === before0 + 1);
+  await page.click('#plNew'); await page.waitForTimeout(400);
+  check('新任務已清空', (await page.evaluate(() => window.__fdePlanner.mission.items.length)) === 0);
+  await page.locator('#plCloudList li', { hasText: 'E2E雲端任務' }).locator('[data-cloud="open"]').first().click(); await page.waitForTimeout(600);
+  check('從雲端開啟還原 5 項', (await page.evaluate(() => window.__fdePlanner.mission.items.length)) === 5);
+  await page.locator('#plCloudList li', { hasText: 'E2E雲端任務' }).locator('[data-cloud="delete"]').first().click(); await page.waitForTimeout(600);
+  check('刪除雲端任務', (await cloudCount()) === before0);
+
   // 本機預演＋回放檔
   await page.selectOption('#plPreviewSpeed', '8');
   await page.click('#plPreview');

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% static 'gcs_portal/planner/planner.css' %}">
   <script type="module" src="{% static 'gcs_portal/planner/planner.js' %}"></script>
 </head>
-<body class="pl-root" data-gcs-role="{{ gcs_role }}">
+<body class="pl-root" data-gcs-role="{{ gcs_role }}" data-csrf="{{ csrf_token }}">
   <header class="pl-head">
     <a class="pl-brand" href="{% url 'gcs_portal:home' %}"><span class="pl-mark">FDE</span><span>FDE-AI 地面站<small>航線規劃</small></span></a>
     <nav class="pl-tabs" aria-label="FDE-GCS 分頁">
@@ -59,6 +59,16 @@
           <button type="button" class="pl-btn ghost" data-export="json">JSON 備份</button>
         </div>
         <p class="pl-hint">匯出前會檢查高度、距離、航程、電池與空域（民航局資料）；紅區禁止匯出，黃區需再確認。格式依官方文件實作，待離線版 QGC 實機驗證。</p>
+      </section>
+      <section class="pl-card">
+        <!-- 雲端任務（P4）：學員存自己的任務；教師可看被指派班級的任務、評分 PASS／NG、複製到自己名下 -->
+        <h2 id="plCloudTitle">雲端任務</h2>
+        <div class="pl-actions">
+          <button type="button" class="pl-btn" id="plCloudSave">存到雲端</button>
+          <button type="button" class="pl-btn ghost" id="plCloudRefresh">重新整理</button>
+        </div>
+        <ol class="pl-items pl-cloud" id="plCloudList"></ol>
+        <p class="pl-hint">只保存航點、高度與任務項，不保存姓名或聯絡資料；列表只顯示平台代號。</p>
       </section>
       <section class="pl-card">
         <h2>模擬預演</h2>

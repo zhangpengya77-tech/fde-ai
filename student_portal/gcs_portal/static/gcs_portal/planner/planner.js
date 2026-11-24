@@ -1,7 +1,7 @@
 // FDE-GCS 航線規劃頁（網頁版只負責規劃、教學、模擬預演；真機連線與飛行請用離線版 QGC／HyperQGC）
 // 觸控優先：點擊區 ≥48px；地圖支援單指拖曳、雙指縮放、滾輪縮放；不依賴滑鼠 hover 與鍵盤。
 import { KINDS, DEFAULT_LIMITS, newMission, newItem, stats, preflightCheck, fmtTime, offset, distance } from './mission.js';
-import { toPlan, toWaypoints, toBackup, importAny } from './formats.js';
+import { toPlan, toWaypoints, toBackup, fromBackup, importAny } from './formats.js';
 import { checkMission } from './airspace.js';
 
 const $ = id => document.getElementById(id);
@@ -193,7 +193,7 @@ $('plSetHome').addEventListener('click', () => { settingHome = !settingHome; add
 $('plHomeAmsl').addEventListener('change', e => { mission.home.amsl = Number(e.target.value) || 0; mission.home.amslVerified = $('plHomeVerified').checked; commit(); });
 $('plHomeVerified').addEventListener('change', e => { mission.home.amslVerified = e.target.checked; commit(); });
 $('plTitle').addEventListener('change', e => { mission.title = e.target.value.slice(0, 60); save(); });
-$('plNew').addEventListener('click', () => { if (!confirm('清除目前任務，重新開始？（已匯出的檔案不受影響）')) return; mission = newMission(mission.home); selected = null; commit('已建立新任務'); });
+$('plNew').addEventListener('click', () => { if (!confirm('清除目前任務，重新開始？（已匯出的檔案不受影響）')) return; mission = newMission(mission.home); selected = null; setCloudId(null); commit('已建立新任務'); refreshCloud(); });
 
 // 限制設定
 const LIM_FIELDS = [['maxAltRel', '高度上限（相對 Home）', 'm'], ['maxDistHome', '離起點最遠', 'm'], ['maxRoute', '總航程上限', 'm'], ['flightMinutes', '電池可用飛行時間', '分鐘'], ['reservePct', '電量保留', '%']];
@@ -277,8 +277,73 @@ $('plReplay').addEventListener('click', () => {
   download(`${(mission.title || 'mission').replace(/[\\/:*?"<>|]/g, '_')}.replay.json`, JSON.stringify(rep, null, 2), 'application/json');
 });
 
+// ---------- 雲端任務（P4）：存到伺服器、列表、開啟、刪除；教師評分與複製 ----------
+const API = '/gcs/api/missions/';
+const CLOUD_KEY = 'fde-gcs-planner-cloud-v1';
+// 目前畫面上的任務對應到哪一筆雲端任務（只有自己的才會記，別人的開啟後再存會變成新的一筆）
+let cloudId = (() => { try { return Number(localStorage.getItem(CLOUD_KEY)) || null; } catch { return null; } })();
+function setCloudId(id) { cloudId = id; try { id ? localStorage.setItem(CLOUD_KEY, String(id)) : localStorage.removeItem(CLOUD_KEY); } catch { /* 私密模式 */ } }
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, credentials: 'same-origin',
+    headers: body !== undefined ? { 'Content-Type': 'application/json', 'X-CSRFToken': document.body.dataset.csrf || '' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `伺服器回應 ${r.status}`);
+  return j;
+}
+const REVIEW = { PASS: ['PASS', 'ok'], NG: ['NG', 'bad'], '': ['待評分', ''] };
+async function refreshCloud() {
+  const list = $('plCloudList');
+  try {
+    const { missions } = await api(API);
+    if (!missions.length) { list.innerHTML = '<li class="pl-empty">還沒有雲端任務。</li>'; return; }
+    list.innerHTML = missions.map(m => {
+      const [rv, cls] = REVIEW[m.review_status] || REVIEW[''];
+      const who = m.is_mine ? '我的' : esc(m.owner);
+      const btns = [`<button type="button" class="pl-icon" data-cloud="open" data-id="${m.id}" title="開啟" aria-label="開啟">開</button>`];
+      if (m.can_review) btns.push(`<button type="button" class="pl-icon" data-cloud="PASS" data-id="${m.id}" aria-label="評 PASS">✓</button>`, `<button type="button" class="pl-icon danger" data-cloud="NG" data-id="${m.id}" aria-label="評 NG">✕</button>`);
+      if (!m.is_mine) btns.push(`<button type="button" class="pl-icon" data-cloud="copy" data-id="${m.id}" title="複製到我的任務" aria-label="複製">複</button>`);
+      if (m.is_mine) btns.push(`<button type="button" class="pl-icon danger" data-cloud="delete" data-id="${m.id}" title="刪除" aria-label="刪除">刪</button>`);
+      return `<li class="${m.id === cloudId ? 'sel' : ''}"><span class="pl-row"><b>${who}</b>${esc(m.title)}<small class="${cls}">${m.item_count} 項｜${rv}${m.review_note ? '：' + esc(m.review_note) : ''}</small></span>${btns.join('')}</li>`;
+    }).join('');
+  } catch (err) { list.innerHTML = `<li class="pl-empty warn">無法讀取雲端任務：${esc(err.message)}</li>`; }
+}
+$('plCloudSave').addEventListener('click', async () => {
+  try {
+    const body = { content: toBackup(mission) };
+    let r;
+    try { r = cloudId ? await api(`${API}${cloudId}/`, 'PUT', body) : null; } catch { r = null; }   // 原本那筆被刪或不是自己的 → 改存成新的一筆
+    if (!r) r = await api(API, 'POST', body);
+    setCloudId(r.mission.id);
+    msg(`已存到雲端（${r.mission.title}）`, 'ok'); refreshCloud();
+  } catch (err) { msg(`存到雲端失敗：${err.message}`, 'bad'); }
+});
+$('plCloudRefresh').addEventListener('click', refreshCloud);
+$('plCloudList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cloud]'); if (!b) return;
+  const id = Number(b.dataset.id), act = b.dataset.cloud;
+  try {
+    if (act === 'open') {
+      const { mission: m } = await api(`${API}${id}/`);
+      mission = fromBackup(m.content).mission; selected = null; view.lat = mission.home.lat; view.lon = mission.home.lon;
+      setCloudId(m.is_mine ? id : null);
+      $('plTitle').value = mission.title; $('plHomeAmsl').value = mission.home.amsl; $('plHomeVerified').checked = !!mission.home.amslVerified;
+      commit(m.is_mine ? `已開啟雲端任務「${m.title}」` : `已開啟 ${m.owner} 的任務（唯讀原件；存檔會另存成你自己的一筆）`);
+    } else if (act === 'PASS' || act === 'NG') {
+      await api(`${API}${id}/review/`, 'POST', { result: act }); msg(`已評為 ${act}`, 'ok');
+    } else if (act === 'copy') {
+      const r = await api(`${API}${id}/copy/`, 'POST', {}); msg(`已複製到我的任務：${r.mission.title}`, 'ok');
+    } else if (act === 'delete') {
+      if (!confirm('刪除這筆雲端任務？（已匯出的檔案不受影響）')) return;
+      await api(`${API}${id}/`, 'DELETE', {}); if (id === cloudId) setCloudId(null); msg('已刪除雲端任務', 'ok');
+    }
+    refreshCloud();
+  } catch (err) { msg(`操作失敗：${err.message}`, 'bad'); }
+});
+$('plCloudTitle').textContent = ROLE === 'teacher' ? '雲端任務（我的＋班級學員）' : '雲端任務（我的）';
+
 // ---------- 啟動 ----------
 $('plTitle').value = mission.title; $('plHomeAmsl').value = mission.home.amsl; $('plHomeVerified').checked = !!mission.home.amslVerified;
 $('plRole').textContent = ROLE === 'teacher' ? '教師' : '學員';
-setupMap(); renderList(); renderStats(); redraw();
+setupMap(); renderList(); renderStats(); redraw(); refreshCloud();
 window.__fdePlanner = { get mission() { return mission; }, get limits() { return limits; } };   // 供自動化測試讀取
