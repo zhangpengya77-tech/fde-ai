@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api, local_launch, results_api, sitl_api, views
+from . import api, local_launch, missions_api, results_api, sitl_api, views
 
 app_name = "gcs_portal"
 
@@ -8,7 +8,11 @@ urlpatterns = [
     path("", views.gcs_home, name="home"),
     path("compat/", views.gcs_tablet_compat, name="tablet_compat"),   # 平板版 P0 相容性測試頁
     path("plan/", views.gcs_planner, name="planner"),   # 航線規劃（規劃／教學／模擬預演）
-    path("api/allowlist/", api.allowlist_view, name="api_allowlist"),
+    path("api/missions/", missions_api.missions, name="api_missions"),   # 航線規劃任務（P4）
+    path("api/missions/<int:pk>/", missions_api.mission_detail, name="api_mission"),
+    path("api/missions/<int:pk>/review/", missions_api.mission_review, name="api_mission_review"),
+    path("api/missions/<int:pk>/copy/", missions_api.mission_copy, name="api_mission_copy"),
+    path("api/allowlist/",api.allowlist_view, name="api_allowlist"),
     path("api/param-requests/", api.param_requests, name="api_param_requests"),
     path("api/param-requests/<int:pk>/decision/", api.decide, name="api_decide"),
     path("api/param-requests/<int:pk>/result/", api.report_result, name="api_result"),

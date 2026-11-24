@@ -155,3 +155,44 @@ class ParamBackup(TeacherReviewFields):
             "created_at": self.created_at.isoformat(),
             **self.review_dict(),
         }
+
+
+class PlannedMission(TeacherReviewFields):
+    """航線規劃任務（P4）：學員自己的任務存檔，教師可檢視、評分 PASS／NG、複製。
+    內容只存 FDE-GCS 任務備份 JSON（航點座標、高度、任務項），不存任何個人資料或裝置識別資訊。"""
+
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="gcs_missions")
+    student = models.ForeignKey(
+        "learning.StudentProfile", null=True, blank=True, on_delete=models.PROTECT, related_name="gcs_missions"
+    )
+    cohort = models.ForeignKey(
+        "learning.Cohort", null=True, blank=True, on_delete=models.PROTECT, related_name="gcs_missions"
+    )
+    title = models.CharField(max_length=60)
+    content = models.TextField()
+    item_count = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    # 由教師複製來的任務記下來源，方便追溯
+    copied_from = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def to_dict(self, with_content=False):
+        data = {
+            "id": self.pk,
+            # 只顯示平台公開代號，不顯示姓名或 Email
+            "owner": self.student.public_user_id if self.student_id else "教師",
+            "cohort": self.cohort_id or "",
+            "title": self.title,
+            "item_count": self.item_count,
+            "copied_from": self.copied_from_id,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+            **self.review_dict(),
+        }
+        if with_content:
+            data["content"] = self.content
+        return data

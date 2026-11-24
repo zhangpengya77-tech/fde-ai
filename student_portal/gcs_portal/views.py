@@ -117,7 +117,7 @@ PLANNER_CSP = "; ".join(
 @require_GET
 def gcs_planner(request):
     """航線規劃頁：只做規劃、教學、模擬預演；真機連線與飛行用離線版 QGC／HyperQGC。
-    權限與地面站首頁相同（功能開關、登入、期別）；任務資料只存在使用者瀏覽器並由使用者自行匯出，伺服器不收集。"""
+    權限與地面站首頁相同（功能開關、登入、期別）；任務草稿存在瀏覽器；使用者按「存到雲端」才會存到伺服器（missions_api，只存航線內容、不含個人資料）。"""
     state = evaluate_access(request)
     if state == DISABLED:
         raise Http404
