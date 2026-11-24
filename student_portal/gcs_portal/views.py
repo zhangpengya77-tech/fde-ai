@@ -93,3 +93,39 @@ def gcs_tablet_compat(request):
     if not gcs_enabled():
         raise Http404
     return _secure(render(request, "gcs_portal/tablet_compat.html"))
+
+
+# 航線規劃頁的 CSP：在共用規則上只多開放兩類外部來源
+#  - 底圖瓦片：國土測繪中心電子地圖、Esri World Topo Map（只讀圖片）
+#  - 民航局空域公開圖層（dronegis.caa.gov.tw，JSONP，只用於匯出前空域檢查）
+PLANNER_CSP = "; ".join(
+    [
+        "default-src 'none'",
+        "script-src 'self' https://dronegis.caa.gov.tw",
+        "style-src 'self'",
+        "img-src 'self' data: blob: https://wmts.nlsc.gov.tw https://server.arcgisonline.com",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+
+@never_cache
+@require_GET
+def gcs_planner(request):
+    """航線規劃頁：只做規劃、教學、模擬預演；真機連線與飛行用離線版 QGC／HyperQGC。
+    權限與地面站首頁相同（功能開關、登入、期別）；任務資料只存在使用者瀏覽器並由使用者自行匯出，伺服器不收集。"""
+    state = evaluate_access(request)
+    if state == DISABLED:
+        raise Http404
+    if state == ANONYMOUS:
+        return redirect_to_login(request.get_full_path(), reverse("learning:student_login"))
+    if state != ALLOWED:
+        response = render(request, "gcs_portal/denied.html",
+                          {"message": DENIED_MESSAGES.get(state, DENIED_MESSAGES[NOT_IN_COHORT])}, status=403)
+        return _secure(response)
+    role = "teacher" if request.user.is_staff else "student"
+    return _secure(render(request, "gcs_portal/planner.html", {"gcs_role": role}), PLANNER_CSP)

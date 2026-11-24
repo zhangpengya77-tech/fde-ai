@@ -13,6 +13,8 @@
     <a class="gcs-brand" href="{% url 'learning:platform' %}"><span class="gcs-mark">FDE</span><span>FDE-AI 地面站<small>FDE-GCS Web 1.0</small></span></a>
     <div class="gcs-header-links">
       {% if gcs_role == "teacher" %}<span class="gcs-chip">教師</span>{% else %}<span class="gcs-chip">學員 · {{ user.student_profile.public_user_id }}</span>{% endif %}
+      <a class="gcs-chip gcs-chip-link" href="{% url 'gcs_portal:planner' %}">航線規劃</a>
+      <a class="gcs-chip gcs-chip-link" href="{% url 'gcs_portal:tablet_compat' %}"><small>平板版</small></a>
       <a class="gcs-chip gcs-chip-link" href="{% url 'learning:platform' %}">回學習平台</a>
     </div>
   </header>
