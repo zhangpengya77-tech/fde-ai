@@ -8,7 +8,7 @@ INTEG=D:/FDE-AI-UAS-v2.0-integration
 RT=D:/FDE-AI-Runtime/v2-integration
 V="D:/FDE-AI-UAS-v2.0/.test-temp/django-venv/Scripts/python.exe"
 TS=$(date +%Y%m%d_%H%M%S)
-TAG=backup/pre-fde-gcs-20261124
+TAG=${TAG:-backup/pre-fde-gcs-20261124}   # 第二次以後部署請指定新標籤，例如 TAG=backup/pre-fde-gcs-p4-20261124
 TARGET=deploy/fde-gcs-20261124
 
 cd "$INTEG"
