@@ -1,0 +1,79 @@
+{% load static %}<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- FDE-GCS 航線規劃（網頁版只做規劃、教學、模擬預演；真機連線與飛行請用離線版 QGC／HyperQGC） -->
+  <title>航線規劃｜FDE-AI 地面站（FDE-GCS）</title>
+  <link rel="stylesheet" href="{% static 'gcs_portal/planner/planner.css' %}">
+  <script type="module" src="{% static 'gcs_portal/planner/planner.js' %}"></script>
+</head>
+<body class="pl-root" data-gcs-role="{{ gcs_role }}">
+  <header class="pl-head">
+    <a class="pl-brand" href="{% url 'gcs_portal:home' %}"><span class="pl-mark">FDE</span><span>FDE-AI 地面站<small>航線規劃</small></span></a>
+    <nav class="pl-tabs" aria-label="FDE-GCS 分頁">
+      <a href="{% url 'gcs_portal:home' %}">地面站</a>
+      <a href="{% url 'gcs_portal:planner' %}" aria-current="page">航線規劃</a>
+      <a href="{% url 'gcs_portal:tablet_compat' %}">平板相容性</a>
+    </nav>
+    <span class="pl-chip" id="plRole">學員</span>
+  </header>
+  <p class="pl-offline">本頁只做規劃、教學與模擬預演。<b>真機連線、解鎖、起飛、參數寫入請用離線版 QGC／HyperQGC</b>，以匯出的任務檔交接。</p>
+
+  <div class="pl-toolbar" role="toolbar" aria-label="新增任務項">
+    <button type="button" class="pl-btn" data-add="takeoff">起飛</button>
+    <button type="button" class="pl-btn" data-add="waypoint">＋航點</button>
+    <button type="button" class="pl-btn" data-add="loiter_time">盤旋（秒）</button>
+    <button type="button" class="pl-btn" data-add="loiter_turns">盤旋（圈）</button>
+    <button type="button" class="pl-btn" data-add="photo">拍照</button>
+    <button type="button" class="pl-btn" data-add="speed">改變速度</button>
+    <button type="button" class="pl-btn" data-add="servo">舵機／投放（預留）</button>
+    <button type="button" class="pl-btn" data-add="rtl">返航</button>
+    <button type="button" class="pl-btn" data-add="land">降落</button>
+    <button type="button" class="pl-btn ghost" id="plSetHome">設定起點（Home）</button>
+  </div>
+
+  <main class="pl-main">
+    <section class="pl-mapwrap" aria-label="地圖">
+      <div class="pl-map" id="plMap"><div class="pl-tiles" id="plTiles"></div><svg class="pl-svg" id="plSvg" aria-hidden="true"></svg></div>
+      <p class="pl-attr">底圖：國土測繪中心電子地圖（臺灣）／Esri World Topo Map</p>
+      <p class="pl-msg" id="plMsg" role="status" aria-live="polite">單指拖曳地圖、雙指縮放；選工具後點地圖新增航點，航點可直接拖曳。</p>
+    </section>
+
+    <aside class="pl-side">
+      <section class="pl-card">
+        <label class="pl-field">任務名稱<input id="plTitle" maxlength="60"></label>
+        <label class="pl-field">Home 海拔（AMSL）<input id="plHomeAmsl" type="number" inputmode="decimal" step="0.1"><span>m</span></label>
+        <label class="pl-check"><input type="checkbox" id="plHomeVerified"> Home 海拔已核實</label>
+        <button type="button" class="pl-btn ghost" id="plNew">新任務</button>
+      </section>
+      <section class="pl-card"><h2>任務項</h2><ol class="pl-items" id="plItems"></ol></section>
+      <section class="pl-card" id="plEditor"></section>
+      <section class="pl-card"><h2>統計</h2><div class="pl-stats" id="plStats"></div><canvas class="pl-profile" id="plProfile" aria-label="高度剖面圖"></canvas><ul class="pl-list" id="plCheck"></ul></section>
+      <section class="pl-card">
+        <h2>匯入／匯出</h2>
+        <label class="pl-btn ghost pl-file">匯入（.plan／.waypoints／.json）<input type="file" id="plImportFile" accept=".plan,.waypoints,.txt,.json"></label>
+        <div class="pl-actions">
+          <button type="button" class="pl-btn" data-export="plan">匯出 QGC .plan</button>
+          <button type="button" class="pl-btn" data-export="waypoints">匯出 .waypoints</button>
+          <button type="button" class="pl-btn ghost" data-export="json">JSON 備份</button>
+        </div>
+        <p class="pl-hint">匯出前會檢查高度、距離、航程、電池與空域（民航局資料）；紅區禁止匯出，黃區需再確認。格式依官方文件實作，待離線版 QGC 實機驗證。</p>
+      </section>
+      <section class="pl-card">
+        <h2>模擬預演</h2>
+        <div class="pl-actions">
+          <button type="button" class="pl-btn" id="plPreview">▶ 本機預演</button>
+          <label class="pl-field">倍速<select id="plPreviewSpeed"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+          <button type="button" class="pl-btn ghost" id="plReplay" disabled>存成回放檔</button>
+        </div>
+        <p class="pl-info" id="plPreviewInfo"></p>
+        <button type="button" class="pl-btn ghost" disabled title="SITL 閘道尚未支援任務上傳">送到 SITL 預演（下一階段）</button>
+        <p class="pl-hint">本機預演是依規劃路徑的運動學估算，不是 SITL、也不連真機。送到 SITL 預演需要 Gateway 支援任務上傳，尚未開放。</p>
+      </section>
+      <section class="pl-card"><h2>匯出檢查上限</h2><div id="plLimits"></div></section>
+    </aside>
+  </main>
+  <dialog class="pl-dialog" id="plDialog"></dialog>
+</body>
+</html>
