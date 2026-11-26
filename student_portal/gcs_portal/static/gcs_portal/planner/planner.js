@@ -67,6 +67,17 @@ function drawOverlay() {
   svg.innerHTML = h;
 }
 
+// 匯入或開啟任務後：把地圖中心移到任務範圍中央，並縮放到整條航線都看得到（最大 z19，留 15% 邊界）
+function fitView() {
+  const pts = [mission.home, ...mission.items.filter(i => KINDS[i.kind].nav && (i.lat || i.lon))];
+  const lats = pts.map(p => p.lat), lons = pts.map(p => p.lon);
+  const box = { n: Math.max(...lats), s: Math.min(...lats), e: Math.max(...lons), w: Math.min(...lons) };
+  view.lat = (box.n + box.s) / 2; view.lon = (box.e + box.w) / 2;
+  const map = $('plMap'), W = map.clientWidth * 0.7 || 600, H = map.clientHeight * 0.7 || 400;
+  let z = 19;
+  while (z > 3) { const a = proj(box.n, box.w, z), b = proj(box.s, box.e, z); if (b.x - a.x <= W && b.y - a.y <= H) break; z--; }
+  view.z = z;
+}
 function redraw() { drawTiles(); drawOverlay(); }
 
 // 指標事件：拖曳地圖、拖曳航點、雙指縮放、點擊新增
@@ -209,7 +220,7 @@ $('plImportFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const r = importAny(f.name, await f.text());
-    mission = r.mission; selected = null; view.lat = mission.home.lat; view.lon = mission.home.lon;
+    mission = r.mission; selected = null; fitView();
     $('plTitle').value = mission.title || f.name; $('plHomeAmsl').value = mission.home.amsl; $('plHomeVerified').checked = !!mission.home.amslVerified;
     commit(`已匯入 ${f.name}（${mission.items.length} 項）`);
     if (r.warnings.length) showDialog('匯入完成，但有以下提醒', r.warnings.map(w => `<li class="warn">${esc(w)}</li>`).join(''), [['知道了', null]]);
@@ -328,7 +339,7 @@ $('plCloudList').addEventListener('click', async e => {
   try {
     if (act === 'open') {
       const { mission: m } = await api(`${API}${id}/`);
-      mission = fromBackup(m.content).mission; selected = null; view.lat = mission.home.lat; view.lon = mission.home.lon;
+      mission = fromBackup(m.content).mission; selected = null; fitView();
       setCloudId(m.is_mine ? id : null);
       $('plTitle').value = mission.title; $('plHomeAmsl').value = mission.home.amsl; $('plHomeVerified').checked = !!mission.home.amslVerified;
       commit(m.is_mine ? `已開啟雲端任務「${m.title}」` : `已開啟 ${m.owner} 的任務（唯讀原件；存檔會另存成你自己的一筆）`);
