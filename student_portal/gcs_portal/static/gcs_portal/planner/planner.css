@@ -12,7 +12,9 @@ body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Microsoft Jheng
 .pl-tabs a[aria-current="page"] { background: var(--blue); }
 .pl-chip { padding: 4px 12px; border-radius: 999px; background: #1b2b47; font-size: 14px; }
 .pl-offline { margin: 0; padding: 8px 16px; background: #2a2210; color: #f2d48a; font-size: 14px; }
-.pl-toolbar { display: flex; gap: 8px; padding: 8px 16px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.pl-toolbar { display: flex; gap: 8px; padding: 8px 16px; overflow-x: auto; border-bottom: 1px solid var(--line); -webkit-overflow-scrolling: touch; }
+/* 工具列按鈕不可被壓縮（否則手機上文字會互相重疊），放不下就左右滑動 */
+.pl-toolbar .pl-btn { flex: 0 0 auto; }
 .pl-btn { min-height: 48px; min-width: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--blue); color: #fff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .pl-btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
 .pl-btn.on { background: var(--ok); color: #04130a; }
@@ -70,7 +72,7 @@ body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Microsoft Jheng
   .pl-main { grid-template-columns: 1fr; grid-template-rows: minmax(360px, 55vh) auto; }
   .pl-side { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
 }
-@media (max-width: 600px) { .pl-head { padding: 8px; } .pl-toolbar { padding: 8px; } .pl-attr { bottom: 52px; } }
+@media (max-width: 600px) { .pl-head { padding: 8px; gap: 8px; } .pl-brand small { display: none; } /* 手機：第一列品牌＋身分，第二列三個分頁橫排 */ .pl-chip { margin-left: auto; } .pl-tabs { order: 1; flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; } .pl-tabs a { flex: 0 0 auto; padding: 0 12px; white-space: nowrap; } .pl-toolbar { padding: 8px; } .pl-attr { bottom: 52px; } }
 /* P3：SITL 第 1 架位置與狀態文字 */
 /* SITL 標記：半透明、不擋點擊，字樣放右下方，避免蓋住航點標號 */
 .pl-sitl { pointer-events: none; opacity: .85; }
