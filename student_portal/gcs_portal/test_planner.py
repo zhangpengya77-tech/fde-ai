@@ -52,3 +52,23 @@ class PlannerDisabledTests(TestCase):
     def test_hidden_when_flag_off(self):
         self.client.force_login(make_teacher())
         self.assertEqual(self.client.get(reverse("gcs_portal:planner")).status_code, 404)
+
+
+@override_settings(FDE_GCS_ENABLED=True, FDE_GCS_GATEWAY_SECRET="x" * 32, FDE_GCS_GATEWAY_URL="ws://127.0.0.1:8261")
+class PlannerSitlTests(TestCase):
+    """P3：有 SITL 金鑰時，教師頁面才開放 Gateway 連線（CSP）與送到 SITL 按鈕"""
+
+    def test_teacher_gets_gateway_in_csp(self):
+        self.client.force_login(make_teacher())
+        r = self.client.get(reverse("gcs_portal:planner"))
+        self.assertIn("connect-src 'self' ws://127.0.0.1:8261", r["Content-Security-Policy"])
+        self.assertContains(r, 'data-sitl="1"')
+
+    def test_student_role_gets_no_gateway(self):
+        from django.test import RequestFactory  # noqa: F401（只確認匯入，學員權限由 evaluate_access 決定）
+        user = get_user_model().objects.create_user(username="planner-s@example.com", password="A-strong-passphrase-984!")
+        user.is_staff = False
+        # 非教師沒有加入期別會被擋（403），不會拿到 Gateway 連線
+        self.client.force_login(user)
+        r = self.client.get(reverse("gcs_portal:planner"))
+        self.assertNotIn("8261", r.get("Content-Security-Policy", ""))

@@ -1,7 +1,7 @@
 // FDE-GCS 航線規劃頁（網頁版只負責規劃、教學、模擬預演；真機連線與飛行請用離線版 QGC／HyperQGC）
 // 觸控優先：點擊區 ≥48px；地圖支援單指拖曳、雙指縮放、滾輪縮放；不依賴滑鼠 hover 與鍵盤。
 import { KINDS, DEFAULT_LIMITS, newMission, newItem, stats, preflightCheck, fmtTime, offset, distance } from './mission.js';
-import { toPlan, toWaypoints, toBackup, fromBackup, importAny } from './formats.js';
+import { toPlan, toWaypoints, toBackup, fromBackup, importAny, itemToMav } from './formats.js';
 import { checkMission } from './airspace.js';
 
 const $ = id => document.getElementById(id);
@@ -16,6 +16,7 @@ let selected = null;        // 選取中的任務項 id
 let addKind = null;         // 點地圖新增的種類（null＝瀏覽）
 let settingHome = false;
 const view = { lat: mission.home.lat, lon: mission.home.lon, z: 17 };
+let sitlPos = null;         // SITL 第 1 架位置（P3）
 
 function load() { try { const j = JSON.parse(localStorage.getItem(STORE) || 'null'); return j && j.mission; } catch { return null; } }
 function loadLimits() { try { return JSON.parse(localStorage.getItem(STORE) || 'null')?.limits; } catch { return null; } }
@@ -61,6 +62,8 @@ function drawOverlay() {
     h += `<g class="pl-wp ${it.id === selected ? 'sel' : ''}" data-id="${it.id}" transform="translate(${p.x},${p.y})"><circle r="20"/><text y="6">${n}</text></g>`;
   });
   if (preview.on) { const p = toScreen(preview.pos); h += `<g class="pl-drone" transform="translate(${p.x},${p.y})"><circle r="11"/></g>`; }
+  // SITL 第 1 架的即時位置（來自 Gateway 遙測；斷線時 sitlPos 會清空）
+  if (sitlPos) { const p = toScreen(sitlPos); h += `<g class="pl-drone pl-sitl" transform="translate(${p.x},${p.y})"><circle r="11"/><text y="-16">SITL</text></g>`; }
   svg.innerHTML = h;
 }
 
@@ -341,6 +344,63 @@ $('plCloudList').addEventListener('click', async e => {
   } catch (err) { msg(`操作失敗：${err.message}`, 'bad'); }
 });
 $('plCloudTitle').textContent = ROLE === 'teacher' ? '雲端任務（我的＋班級學員）' : '雲端任務（我的）';
+
+// ---------- SITL 任務預演（P3）：教師控制票 → WebSocket 連本機 SITL Gateway → 上傳任務到第 1 架並執行 ----------
+// 只連 Gateway（Gateway 只連 127.0.0.1 的 SITL，沒有真機路徑）；任務項由 formats.js 的 itemToMav 轉換，Gateway 會再檢查一次。
+const SITL_ON = document.body.dataset.sitl === '1';
+let sitlWs = null, sitlPending = null;
+function sitlInfo(text, kind = '') { const el = $('plSitlInfo'); el.textContent = text; el.dataset.kind = kind; }
+function sitlButtons(connected) { $('plSitlSend').disabled = !SITL_ON; $('plSitlRtl').disabled = !connected; }
+async function sitlConnect() {
+  if (sitlWs && sitlWs.readyState === WebSocket.OPEN) return sitlWs;
+  const res = await fetch('/gcs/api/sitl/ticket/', { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.body.dataset.csrf || '' }, body: JSON.stringify({ scope: 'control' }) });
+  const t = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(t.error === 'teacher_only' ? '只有教師能送任務到 SITL' : `取得控制票失敗（${t.error || res.status}）`);
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${t.gateway_url}/?ticket=${encodeURIComponent(t.ticket)}`);
+    const timer = setTimeout(() => { ws.close(); reject(new Error('連不到 SITL Gateway（教室電腦是否已啟動多機仿真？）')); }, 5000);
+    ws.onopen = () => { clearTimeout(timer); sitlWs = ws; sitlButtons(true); resolve(ws); };
+    ws.onerror = () => { clearTimeout(timer); reject(new Error('連不到 SITL Gateway（教室電腦是否已啟動多機仿真？）')); };
+    ws.onclose = () => { sitlWs = null; sitlPos = null; sitlButtons(false); drawOverlay(); };
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === 'ack' && sitlPending) { const p = sitlPending; sitlPending = null; m.ok ? p.resolve(m) : p.reject(new Error(m.error || '指令被拒絕')); }
+      if (m.type === 'fleet') {
+        const v = m.vehicles && m.vehicles[0];
+        sitlPos = v && v.online && v.lat ? { lat: v.lat, lon: v.lon } : null;
+        if (v) sitlInfo(`${m.job ? m.job.text : ''}｜第 1 架：${v.online ? `${v.mode}、高度 ${Number(v.alt_m).toFixed(1)} m、電量 ${v.battery_pct ?? '—'}%` : '未連線'}`, m.job && !m.job.ok ? 'bad' : '');
+        drawOverlay();
+      }
+    };
+  });
+}
+function sitlSend(action, args) {
+  return new Promise((resolve, reject) => {
+    sitlPending = { resolve, reject };
+    sitlWs.send(JSON.stringify({ type: 'cmd', action, args }));
+    setTimeout(() => { if (sitlPending && sitlPending.resolve === resolve) { sitlPending = null; reject(new Error('Gateway 沒有回應')); } }, 10000);
+  });
+}
+$('plSitlSend').addEventListener('click', async () => {
+  // 與匯出相同的飛行前檢查（不查民航局空域：SITL 是本機模擬）
+  const c = preflightCheck(mission, limits);
+  if (!c.ok) return showDialog('先修正再送到 SITL', c.errors.map(x => `<li class="bad">✕ ${esc(x)}</li>`).join(''), [['關閉', null]]);
+  let items;
+  try { items = mission.items.map(it => { const x = itemToMav(it, mission.home); return { command: x.command, frame: x.frame, params: x.params }; }); }
+  catch (err) { return showDialog('任務無法轉換', `<li class="bad">${esc(err.message)}</li>`, [['關閉', null]]); }
+  showDialog('送到 SITL 預演？', `<li>會把 ${items.length} 項任務上傳到<b>本機模擬機第 1 架</b>，自動解鎖、起飛並以 AUTO 執行。</li><li class="warn">這是 SITL 模擬，不會連到真機。SITL 的 Home 以模擬器設定為準，航點與 Home 距離需在 2 km 內。</li>`, [['送出', async () => {
+    try {
+      sitlInfo('連線 SITL Gateway…'); await sitlConnect();
+      const ack = await sitlSend('mission_preview', { items });
+      sitlInfo(ack.text || '已送出', 'ok'); msg('已送到 SITL 預演（第 1 架）', 'ok');
+    } catch (err) { sitlInfo(err.message, 'bad'); msg(`SITL 預演失敗：${err.message}`, 'bad'); }
+  }], ['取消', null]]);
+});
+$('plSitlRtl').addEventListener('click', async () => {
+  try { await sitlSend('rtl', {}); sitlInfo('已下達返航（全部 SITL）', 'ok'); } catch (err) { sitlInfo(err.message, 'bad'); }
+});
+sitlButtons(false);
 
 // ---------- 啟動 ----------
 $('plTitle').value = mission.title; $('plHomeAmsl').value = mission.home.amsl; $('plHomeVerified').checked = !!mission.home.amslVerified;

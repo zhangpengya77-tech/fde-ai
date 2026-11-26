@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{% static 'gcs_portal/planner/planner.css' %}">
   <script type="module" src="{% static 'gcs_portal/planner/planner.js' %}"></script>
 </head>
-<body class="pl-root" data-gcs-role="{{ gcs_role }}" data-csrf="{{ csrf_token }}">
+<body class="pl-root" data-gcs-role="{{ gcs_role }}" data-csrf="{{ csrf_token }}" data-sitl="{{ gcs_sitl|yesno:'1,0' }}">
   <header class="pl-head">
     <a class="pl-brand" href="{% url 'gcs_portal:home' %}"><span class="pl-mark">FDE</span><span>FDE-AI 地面站<small>航線規劃</small></span></a>
     <nav class="pl-tabs" aria-label="FDE-GCS 分頁">
@@ -78,8 +78,13 @@
           <button type="button" class="pl-btn ghost" id="plReplay" disabled>存成回放檔</button>
         </div>
         <p class="pl-info" id="plPreviewInfo"></p>
-        <button type="button" class="pl-btn ghost" disabled title="SITL 閘道尚未支援任務上傳">送到 SITL 預演（下一階段）</button>
-        <p class="pl-hint">本機預演是依規劃路徑的運動學估算，不是 SITL、也不連真機。送到 SITL 預演需要 Gateway 支援任務上傳，尚未開放。</p>
+        <!-- P3：送到本機 SITL（第 1 架）實際執行；只有教師、且教室已啟動多機仿真時可用，不連真機 -->
+        <div class="pl-actions">
+          <button type="button" class="pl-btn" id="plSitlSend" disabled>送到 SITL 預演</button>
+          <button type="button" class="pl-btn ghost" id="plSitlRtl" disabled>SITL 返航</button>
+        </div>
+        <p class="pl-info" id="plSitlInfo">{% if gcs_sitl %}需先在教室電腦啟動「FDE 地面站（多機仿真）」。{% else %}SITL 預演只開放給教師，且需在教室電腦啟動多機仿真。{% endif %}</p>
+        <p class="pl-hint">本機預演是依規劃路徑的運動學估算。SITL 預演會把任務上傳到本機 ArduPilot 模擬機（第 1 架）實際飛一次，不連真機。</p>
       </section>
       <section class="pl-card"><h2>匯出檢查上限</h2><div id="plLimits"></div></section>
     </aside>

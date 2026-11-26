@@ -128,4 +128,9 @@ def gcs_planner(request):
                           {"message": DENIED_MESSAGES.get(state, DENIED_MESSAGES[NOT_IN_COHORT])}, status=403)
         return _secure(response)
     role = "teacher" if request.user.is_staff else "student"
-    return _secure(render(request, "gcs_portal/planner.html", {"gcs_role": role}), PLANNER_CSP)
+    # P3：設定了 SITL Gateway 金鑰時，教師可把任務送到本機 SITL 預演；CSP 只多開 Gateway 來源
+    sitl = sitl_enabled() and role == "teacher"
+    csp = PLANNER_CSP
+    if sitl:
+        csp = csp.replace("connect-src 'self'", f"connect-src 'self' {_origin(settings.FDE_GCS_GATEWAY_URL)}".strip())
+    return _secure(render(request, "gcs_portal/planner.html", {"gcs_role": role, "gcs_sitl": sitl}), csp)
