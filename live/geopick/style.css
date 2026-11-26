@@ -64,3 +64,6 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
 .loaded .todo { color:#f5a524; }
 .loader .btn + .btn { margin-left:6px; }
 @media (max-width: 860px) { .loader .btn { display:block; width:100%; margin:0 0 8px !important; } }
+/* 修正：上面 .stage video/img、.empty 設了 display，會蓋掉 hidden 屬性，
+   導致照片被空的 video 擠到看不見、「尚未載入」文字一直疊在畫面上 → 一律尊重 hidden */
+[hidden] { display:none !important; }

@@ -111,6 +111,29 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   await ctx.close();
 }
 
+// 使用者實際遇到的情況三（iPhone）：選照片後照片要真的顯示在畫面框內，且「尚未載入」文字要消失
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await page.goto("http://127.0.0.1:8275/live/geopick/");
+  const JPG = "D:/FDE-GeoPick/tests/samples/DJI_20261121104033_0007_D.JPG";
+  await page.setInputFiles("#fileInput", [JPG]);
+  await page.waitForFunction(() => /已載入|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+  const vis = await page.evaluate(() => {
+    const s = document.getElementById("stage").getBoundingClientRect();
+    const p = document.getElementById("photo").getBoundingClientRect();
+    const e = getComputedStyle(document.getElementById("empty")).display;
+    const v = getComputedStyle(document.getElementById("video")).display;
+    return { inside: p.height > 50 && p.top >= s.top - 1 && p.bottom <= s.bottom + 1, empty: e, video: v };
+  });
+  ok(vis.inside && vis.empty === "none" && vis.video === "none", `手機照片：照片顯示在畫面框內、提示文字與空影片已隱藏（${JSON.stringify(vis)}）`);
+  await page.click("#pickBtn");
+  const b = await page.locator("#stage").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  ok((await page.textContent("#oCoord")).startsWith("24.68193"), `手機照片：點選取得照片座標（${(await page.textContent("#oCoord")).trim()}）`);
+  await ctx.close();
+}
+
 // 首頁入口：桌機按鈕列與手機「功能」選單都要有「救援座標」，且排在空域查詢後面
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
