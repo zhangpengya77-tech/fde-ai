@@ -6,7 +6,9 @@ import json
 import time
 import unittest
 
-from fde_gcs_gateway import formation_offsets, verify_ticket
+import math
+
+from fde_gcs_gateway import formation_offsets, validate_mission, verify_ticket
 
 SECRET = b"test-secret-0123456789"
 
@@ -53,6 +55,42 @@ class FormationTests(unittest.TestCase):
         self.assertAlmostEqual(tri[2][1], -3)
         col = formation_offsets("column", 2, 5, 90)
         self.assertAlmostEqual(col[1][0], -5)
+
+
+HOME = (24.5873, 120.817)
+
+
+def wp(lat=24.5878, lon=120.8175, alt=30, frame=3, cmd=16):
+    return {"command": cmd, "frame": frame, "params": [0, 0, 0, None, lat, lon, alt]}
+
+
+class MissionValidateTests(unittest.TestCase):
+    """P3：SITL 任務預演的任務項檢查（白名單指令、相對高度、120 m、距離上限）"""
+
+    def test_accepts_planner_items_and_adds_home(self):
+        items = validate_mission([wp(cmd=22, alt=10), wp(), {"command": 20, "frame": 3, "params": [0] * 7}], HOME)
+        self.assertEqual(len(items), 4)
+        self.assertEqual(items[0][1], 16)             # 第 0 項 Home
+        self.assertEqual(items[1][1], 22)
+        self.assertTrue(math.isnan(items[2][5]))       # p4 null → NaN
+        self.assertEqual(items[2][8], 30)
+
+    def test_rejects_unsafe_or_bad_items(self):
+        bad = [
+            [], "x", [wp()] * 301,
+            [wp(alt=121)],                              # 超過 120 m
+            [wp(frame=0)], [wp(frame=10)],              # 絕對／地形高度
+            [wp(frame=6)],                              # 不支援的座標系
+            [wp(cmd=400)],                              # 解鎖指令不在白名單
+            [wp(cmd=176)],                              # 改模式不在白名單
+            [wp(lat=24.62)],                            # 離 Home 超過 2 km
+            [{"command": 16, "frame": 3, "params": [0, 0, 0, 0, float("nan"), 120.8, 20]}],
+            [{"command": 16, "frame": 3, "params": [0, 0, 0]}],
+            [{"command": 16, "frame": 3, "params": [True, 0, 0, 0, 24.5, 120.8, 20]}],
+        ]
+        for raw in bad:
+            with self.assertRaises(ValueError, msg=str(raw)[:60]):
+                validate_mission(raw, HOME)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ import hmac
 import json
 import math
 import os
+import queue
 import re
 import threading
 import time
@@ -93,6 +94,52 @@ def formation_offsets(shape: str, n: int, s: float, heading_deg: float) -> list[
     return out
 
 
+# ---------------------------------------------------------------- 任務預演（P3）
+# 只接受航線規劃頁會產生的 ArduPilot Copter 指令；高度上限與網頁預設相同（相對 Home 120 m）
+MISSION_CMDS = {16, 18, 19, 20, 21, 22, 178, 183, 203}
+MISSION_FRAMES = {0, 2, 3, 10}
+MISSION_MAX_ITEMS = 300
+MISSION_MAX_ALT_REL = 120.0
+MISSION_MAX_DIST_M = 2000.0      # 航點離 Home 最遠（SITL 預演用，避免輸入錯誤飛到很遠）
+
+
+def _finite(x) -> float:
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        raise ValueError("任務數值不正確")
+    return float(x)
+
+
+def validate_mission(raw, home: tuple[float, float]) -> list[tuple]:
+    """檢查網頁送來的任務項，回傳 MAVLink 上傳用的 tuple 清單（第 0 項是 Home）。
+    每項格式：{"command", "frame", "params": [p1..p7]}；p4 可為 null（=NaN，飛控自行決定機頭）。"""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= MISSION_MAX_ITEMS:
+        raise ValueError("任務項數量不正確")
+    out = [(0, 16, 0.0, 0.0, 0.0, 0.0, home[0], home[1], 0.0)]   # 第 0 項：Home
+    for n, it in enumerate(raw, start=1):
+        if not isinstance(it, dict):
+            raise ValueError(f"第 {n} 項格式不正確")
+        cmd, frame, p = it.get("command"), it.get("frame"), it.get("params")
+        if cmd not in MISSION_CMDS:
+            raise ValueError(f"第 {n} 項指令 {cmd} 不在允許清單")
+        if frame not in MISSION_FRAMES:
+            raise ValueError(f"第 {n} 項座標系 {frame} 不支援")
+        if not isinstance(p, list) or len(p) != 7:
+            raise ValueError(f"第 {n} 項參數數量不正確")
+        p4 = float("nan") if p[3] is None else _finite(p[3])
+        p1, p2, p3, lat, lon, alt = (_finite(p[i] if p[i] is not None else 0) for i in (0, 1, 2, 4, 5, 6))
+        if frame == 3 and alt > MISSION_MAX_ALT_REL:
+            raise ValueError(f"第 {n} 項高度 {alt:g} m 超過 {MISSION_MAX_ALT_REL:g} m")
+        if frame in (0, 10):
+            raise ValueError(f"第 {n} 項使用絕對／地形高度，SITL 預演只接受相對 Home 高度")
+        if (lat or lon) and frame != 2:
+            d = math.hypot(math.radians(lon - home[1]) * R_EARTH * math.cos(math.radians(home[0])),
+                           math.radians(lat - home[0]) * R_EARTH)
+            if d > MISSION_MAX_DIST_M:
+                raise ValueError(f"第 {n} 項離 Home {d:.0f} m，超過 {MISSION_MAX_DIST_M:g} m")
+        out.append((frame, cmd, p1, p2, p3, p4, lat, lon, alt))
+    return out
+
+
 class Trapezoid:
     """一段直線的速度曲線：等加速 → 等速 → 等減速。"""
 
@@ -136,6 +183,7 @@ class Vehicle:
         self.home: tuple[float, float] | None = None
         self.boot_ms = 0
         self.last_text = ""
+        self.mission_q: queue.Queue = queue.Queue()   # 任務上傳握手訊息
 
     def loop(self, stop: threading.Event) -> None:
         """背景執行緒：連線、讀遙測；斷線自動重連（每次都關閉舊連線，避免占住 SITL 的 TCP 埠）。"""
@@ -193,6 +241,10 @@ class Vehicle:
             self.home = (msg.latitude / 1e7, msg.longitude / 1e7)
         elif t == "STATUSTEXT":
             self.last_text = msg.text
+        elif t in ("MISSION_REQUEST_INT", "MISSION_REQUEST", "MISSION_ACK"):
+            # 任務上傳的握手訊息交給 upload_mission() 處理（只收任務類型 0）
+            if getattr(msg, "mission_type", 0) == 0:
+                self.mission_q.put(msg)
 
     # ---- 指令（只送給 SITL；沒有連線時略過）
     def _send(self, fn) -> bool:
@@ -215,8 +267,36 @@ class Vehicle:
             0, m.target_system, 1, mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, mask,
             int(lat * 1e7), int(lon * 1e7), alt, vn, ve, 0, 0, 0, 0, math.radians(yaw_deg), 0))
 
+    def upload_mission(self, items: list[tuple], cancel: threading.Event, timeout: float = 20.0) -> None:
+        """MAVLink 任務上傳協定：送 MISSION_COUNT → 依飛控要求逐項回 MISSION_ITEM_INT → 等 MISSION_ACK。
+        items 已由 validate_mission() 檢查過；第 0 項是 Home（ArduPilot 會用自己的 Home 覆蓋）。"""
+        while not self.mission_q.empty():   # 清掉上一次留下的訊息
+            self.mission_q.get_nowait()
+        if not self._send(lambda m: m.mav.mission_count_send(m.target_system, 1, len(items), 0)):
+            raise RuntimeError(f"機{self.idx + 1} 未連線")
+        end = time.time() + timeout
+        while time.time() < end:
+            if cancel.is_set():
+                raise RuntimeError("已被新指令取消")
+            try:
+                msg = self.mission_q.get(timeout=1.0)
+            except queue.Empty:
+                continue
+            if msg.get_type() == "MISSION_ACK":
+                if msg.type == mavutil.mavlink.MAV_MISSION_ACCEPTED:
+                    return
+                raise RuntimeError(f"飛控拒絕任務（MISSION_ACK {msg.type}）")
+            seq = msg.seq
+            if not 0 <= seq < len(items):
+                continue
+            frame, command, p1, p2, p3, p4, lat, lon, alt = items[seq]
+            self._send(lambda m: m.mav.mission_item_int_send(
+                m.target_system, 1, seq, frame, command, 0, 1, p1, p2, p3, p4,
+                int(round(lat * 1e7)), int(round(lon * 1e7)), alt, 0))
+        raise TimeoutError("上傳任務逾時")
+
     def snapshot(self) -> dict:
-        online = self.linked and time.time() - self.last_rx < 3
+        online =self.linked and time.time() - self.last_rx < 3
         return {"id": self.idx + 1, "sysid": self.sysid, "online": online, "armed": self.armed,
                 "mode": MODE_NAMES.get(self.mode, "—" if self.mode < 0 else str(self.mode)),
                 "alt_m": round(self.alt, 2), "lat": self.lat, "lon": self.lon,
@@ -289,8 +369,8 @@ class Fleet:
             time.sleep(0.1)
         raise TimeoutError(what)
 
-    def _takeoff(self, cancel, alt: float) -> None:
-        online = [v for v in self.vs if v.snapshot()["online"]]
+    def _takeoff(self, cancel, alt: float, only: list | None = None) -> None:
+        online = [v for v in (only or self.vs) if v.snapshot()["online"]]
         if not online:
             raise RuntimeError("沒有連線中的 SITL")
         for _ in range(30):
@@ -321,6 +401,22 @@ class Fleet:
                     v.cmd(mavutil.mavlink.MAV_CMD_MISSION_START)
                 self.wait(c, lambda: all(v.mode == MODE_AUTO for v in self.vs if v.armed), 10, "切換 AUTO 逾時")
             self.run("mission", "開始任務（先起飛再 AUTO）", mission)
+        elif action == "mission_preview":
+            # P3：航線規劃頁送來的任務 → 只上傳到第 1 架 SITL → 起飛 → AUTO 執行（其他架不動，避免互撞）
+            v = self.vs[0]
+            if not v.snapshot()["online"]:
+                raise ValueError("第 1 架 SITL 未連線")
+            home = v.home or (v.lat, v.lon)
+            items = validate_mission(a.get("items"), home)
+            first_alt = next((it[8] for it in items[1:] if it[1] == 22), alt)   # 任務中的起飛高度
+            first_alt = float(min(max(first_alt, 3), MISSION_MAX_ALT_REL))
+
+            def preview(c):
+                v.upload_mission(items, c)
+                self._takeoff(c, first_alt, [v])
+                v.cmd(mavutil.mavlink.MAV_CMD_MISSION_START)
+                self.wait(c, lambda: v.mode == MODE_AUTO, 10, "切換 AUTO 逾時")
+            self.run("mission_preview", f"SITL 任務預演（第 1 架，{len(items) - 1} 項）", preview)
         elif action in ("land", "rtl", "brake"):
             mode = {"land": MODE_LAND, "rtl": MODE_RTL, "brake": MODE_BRAKE}[action]
             text = {"land": "全部降落", "rtl": "全部返航", "brake": "全部停在原地"}[action]
