@@ -88,6 +88,8 @@ function renderNavigation() {
     ...moduleSections,
     { label: '健', title: '飛行健康 AI / Flight Health', href: '/flight-health/' },
     { label: '調', title: 'AI PID 與濾波實驗室 / AI PID & Filter Lab', href: '/pid-lab/' },
+    // 2026-11-27：緊接在「調」下面的附加項目（目前是 FDE-GCS 線上地面站），內容在 nav-config.js 的 afterTune
+    ...(navExtra.afterTune || []),
     { key: 'cohorts', label: '展', title: '歷屆學員成果' },
     { key: 'teacher', label: '師', title: '教師復核中心' },
     ...(navExtra.after || [])
@@ -95,7 +97,7 @@ function renderNavigation() {
   // 2026-11-06：左側導航改為「藍底圓形徽章（繁體楷書大字）＋下方英文小字」，旁邊的項目名稱縮小。
   // 學練做測證是核心五步，徽章再大一號（is-core）。
   const NAV_EN = { 關: 'ABOUT', 學: 'LEARN', 練: 'PRACTICE', 做: 'BUILD', 作: 'BUILD', 測: 'TEST', 證: 'CERTIFY', 健: 'HEALTH', 調: 'TUNE', 展: 'SHOWCASE', 師: 'TEACHER' };
-  for (const item of [...(navExtra.before || []), ...(navExtra.after || [])]) if (item.en && !NAV_EN[item.label]) NAV_EN[item.label] = item.en;
+  for (const item of [...(navExtra.before || []), ...(navExtra.afterTune || []), ...(navExtra.after || [])]) if (item.en && !NAV_EN[item.label]) NAV_EN[item.label] = item.en;
   const CORE = new Set(['學', '練', '做', '作', '測', '證']);
   // 2026-11-18：最上方的主推卡片（課程專區）與系統區塊分開，中間用小標題隔開；學練做測證健維持原本圓形徽章樣式
   const featuredHtml = (navExtra.featured || [])
