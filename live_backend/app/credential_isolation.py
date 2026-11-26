@@ -44,6 +44,8 @@ PORTAL_PROXY_PREFIXES = (
     "/platform/",
     "/static/",
     "/api/public/",
+    # 2026-11-27：FDE-GCS 地面站（/gcs/ 系列）。當初只在 main.py 加了路由、漏加這裡，造成登入後進 /gcs/ 仍被當成未登入
+    "/gcs/",
 )
 
 CREDENTIAL_HEADERS = (b"cookie", b"authorization")

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FDE-GeoPick 救援座標拾取（網頁版）</title>
+<link rel="stylesheet" href="style.css?v=20261127e">
+</head>
+<body>
+<!-- FDE-GeoPick 網頁版：影片、SRT、照片全部在瀏覽器本機處理，不上傳任何伺服器 -->
+<header class="top">
+  <a class="back" href="/" aria-label="回首頁">‹ 首頁</a>
+  <h1>救援座標拾取 <small>FDE-GeoPick 網頁版</small></h1>
+</header>
+
+<main class="layout">
+  <section class="stage-col">
+    <div class="loader">
+      <!-- 實測使用者會在同一個按鈕裡反覆選到 SRT → 拆成兩顆按鈕，各自只列出該類型的檔案 -->
+      <label class="btn primary" id="videoBtn">① 選影片／照片（.LRF／.MP4／.JPG）
+        <input id="fileInput" type="file" accept="video/*,.mp4,.MP4,.mov,.MOV,.lrf,.LRF,image/jpeg,.jpg,.JPG">
+      </label>
+      <label class="btn primary" id="srtBtn">② 選 SRT 飛行紀錄（.SRT）
+        <input id="srtInput" type="file" accept=".srt,.SRT">
+      </label>
+      <p class="hint">兩顆都要選、順序不拘，<b>檔名前段要相同</b>（例：<code>DJI_…_0022_D.LRF</code> 配 <code>DJI_…_0022_D.SRT</code>）。4K 原片瀏覽器常播不出來，影片請選 DJI 的 <b>.LRF</b> 預覽檔（時間軸相同）。<br>🔒 檔案只在你的裝置上處理，不會上傳。</p>
+      <p class="loaded" id="loaded"><span id="ldVideo">① 影片：尚未選擇</span>　<span id="ldSrt">② SRT：尚未選擇</span></p>
+    </div>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted preload="auto"></video>
+      <img id="photo" alt="" hidden>
+      <canvas id="overlay"></canvas>
+      <div class="empty" id="empty">尚未載入影片或照片</div>
+    </div>
+    <div class="controls">
+      <input id="seek" type="range" min="0" max="0" step="0.001" value="0" aria-label="時間軸">
+      <div class="ctl-row">
+        <button class="btn" id="prev">⏮ 後退 1 幀</button>
+        <button class="btn" id="play">▶ 播放</button>
+        <button class="btn" id="next">前進 1 幀 ⏭</button>
+        <span class="time" id="timeLabel">—</span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <button class="btn pick" id="pickBtn" aria-pressed="false">🎯 人工點選</button>
+    <p class="status" id="status">本頁只計算座標，不會發送任何指令給飛機。</p>
+
+    <div class="card">
+      <h2>目標座標（B 點）</h2>
+      <dl>
+        <dt>經緯度</dt><dd class="coord" id="oCoord">—</dd>
+        <dt>高度</dt><dd id="oAlt">—</dd>
+        <dt>座標來源</dt><dd id="oSrc">—</dd>
+        <dt>A 點（Avata）</dt><dd id="oA">—</dd>
+        <dt>雲台俯角</dt><dd id="oPitch">—</dd>
+        <dt>時間</dt><dd id="oTime">—</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h2>手動輸入座標（SRT 與照片都沒有時）</h2>
+      <div class="manual">
+        <input id="mLat" type="number" step="0.0000001" placeholder="緯度 例 24.6818">
+        <input id="mLon" type="number" step="0.0000001" placeholder="經度 例 120.9699">
+      </div>
+    </div>
+
+    <ul class="warn" id="warn"></ul>
+
+    <div class="card">
+      <h2>匯出設定（F450：ArduPilot）</h2>
+      <div class="manual">
+        <label>飛行高度 <input id="altM" type="number" value="15" min="5" max="120"> m</label>
+        <label>懸停 <input id="holdS" type="number" value="30" min="0" max="600"> 秒</label>
+      </div>
+    </div>
+    <button class="btn" id="copyBtn">📋 一鍵複製座標</button>
+    <button class="btn primary" id="exportBtn">💾 匯出 CSV／JSON／QGC .plan</button>
+    <p class="note">網頁版提供人工點選與匯出。YOLO 辨識、任務紀錄與分格搜索、發送給飛機，請使用桌面版 FDE-GeoPick。</p>
+  </aside>
+</main>
+
+<!-- 確認框：任何座標輸出前都必須通過 -->
+<dialog id="confirm">
+  <form method="dialog" class="confirm">
+    <h2 id="cTitle">確認座標</h2>
+    <img id="cShot" alt="點選畫面截圖">
+    <p class="big" id="cCoord"></p>
+    <p id="cMeta"></p>
+    <ul class="warn" id="cWarn"></ul>
+    <p class="tip">請另一人核對畫面中的目標與座標後填寫復核人。輸出後仍須人工決定是否起飛。</p>
+    <label>確認操作員 <input id="cOp" required></label>
+    <label>復核人員 <input id="cRv"></label>
+    <label class="chk"><input id="cChk" type="checkbox"> 我已核對畫面目標與座標無誤</label>
+    <div class="row">
+      <button class="btn primary" id="cOk" value="ok" disabled>確認</button>
+      <button class="btn" value="cancel" formnovalidate>取消</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="geopick-core.js?v=20261127"></script>
+<script src="app.js?v=20261127d"></script>
+</body>
+</html>
