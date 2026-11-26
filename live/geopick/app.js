@@ -86,7 +86,9 @@
       result: null, marker: null, url: null, loadWarn: [] });
     video.hidden = photo.hidden = true;
     video.removeAttribute("src");
+    video.srcObject = null;
     $("empty").hidden = false;
+    $("dlRecBtn").hidden = true;          // 換檔案後，上一段手機錄影的下載鈕隱藏
     drawOverlay();
   }
 
@@ -177,10 +179,20 @@
       lat = mLat; lon = mLon; src = "手動輸入";
       warns.push("座標為手動輸入，請再次核對");
     }
-    if (pitch != null && pitch > NADIR_PITCH)
-      warns.unshift(`鏡頭沒有朝正下方（雲台俯角 ${pitch.toFixed(0)}°${alt != null ? `，高度 ${alt.toFixed(0)} m` : ""}）：畫面中的目標不在飛機正下方，座標可能偏差數十公尺。請讓 Avata 懸停在目標正上方、鏡頭朝下再點選`);
-    warns.push("GPS 精度不明（SRT／EXIF 未提供衛星數），誤差可能達數公尺");
-    st.result = { lat, lon, alt_m: alt, source: src, method: "飛機正下方（假設 Avata 懸停於目標正上方、鏡頭朝下）",
+    let method = "飛機正下方（假設 Avata 懸停於目標正上方、鏡頭朝下）";
+    if (src === "SRT" && st.track.isPhone) {
+      // 手機現場錄影產生的 GPS 軌跡：座標是「拿手機的人」的位置，精度由手機回報
+      const rec = C.srtAt(st.track, t);
+      src = `手機 GPS（±${Math.round(rec.accuracy)} m）`;
+      method = "地面人員手機位置（請站在目標旁邊錄影）";
+      warns.unshift("座標是拿手機的人當時站的位置，不是畫面中目標的位置；請確認錄影時人就在目標旁邊");
+      if (rec.accuracy > 15) warns.unshift(`手機 GPS 精度差（±${Math.round(rec.accuracy)} m），可能在室內或樹下，請到空曠處重錄`);
+    } else {
+      if (pitch != null && pitch > NADIR_PITCH)
+        warns.unshift(`鏡頭沒有朝正下方（雲台俯角 ${pitch.toFixed(0)}°${alt != null ? `，高度 ${alt.toFixed(0)} m` : ""}）：畫面中的目標不在飛機正下方，座標可能偏差數十公尺。請讓 Avata 懸停在目標正上方、鏡頭朝下再點選`);
+      warns.push("GPS 精度不明（SRT／EXIF 未提供衛星數），誤差可能達數公尺");
+    }
+    st.result = { lat, lon, alt_m: alt, source: src, method,
       source_file: st.mediaName, srt_file: st.srtName, media_time_s: +t.toFixed(3), pixel: `${px},${py}`,
       gimbal_pitch: pitch, aircraft_lat: lat, aircraft_lon: lon, warnings: warns, exported_at: "", confirmed_by: "", reviewer: "" };
     st.marker = { px, py, t };
@@ -215,7 +227,7 @@
     $("oSrc").textContent = r ? `${r.source}｜${r.method}` : "—";
     $("oA").textContent = r ? `${r.aircraft_lat.toFixed(7)}, ${r.aircraft_lon.toFixed(7)}` : "—";
     $("oPitch").textContent = r && r.gimbal_pitch != null ? `${r.gimbal_pitch.toFixed(1)}°（-90° 為正下方）` : "—";
-    $("oTime").textContent = r ? `${r.media_time_s.toFixed(2)} s／像素 ${r.pixel}` : "—";
+    $("oTime").textContent = r ? (r.pixel ? `${r.media_time_s.toFixed(2)} s／像素 ${r.pixel}` : "手機即時定位（無影像）") : "—";
     const list = [...(st.loadWarn || [])];
     if (st.kind === "video" && !st.track) list.unshift("SRT 缺失或無法解析");
     if (!st.kind && st.track) list.unshift("已有 SRT，但還沒選影片：請按「① 選影片」選同名的 .LRF 影片");
@@ -237,6 +249,20 @@
 
   // ---------------- 確認框（輸出前必經） ----------------
   function snapshot() {
+    // 「回報目前位置」沒有影像：改畫一張文字卡當截圖，確認框與匯出流程照常
+    if (!st.result.pixel) {
+      const cv = document.createElement("canvas");
+      cv.width = 800; cv.height = 360;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#131a2e"; g.fillRect(0, 0, 800, 360);
+      g.fillStyle = "#fff"; g.font = "bold 40px sans-serif";
+      g.fillText(`${st.result.lat.toFixed(7)}, ${st.result.lon.toFixed(7)}`, 40, 120);
+      g.font = "28px sans-serif"; g.fillStyle = "#9aa6c4";
+      g.fillText(st.result.source, 40, 190);
+      g.fillText(new Date().toLocaleString("zh-TW"), 40, 250);
+      g.fillText("地面人員手機定位回報（無影像）", 40, 310);
+      return cv.toDataURL("image/jpeg", 0.9);
+    }
     const el = st.kind === "photo" ? photo : video;
     const w = st.kind === "photo" ? photo.naturalWidth : video.videoWidth;
     const h = st.kind === "photo" ? photo.naturalHeight : video.videoHeight;
@@ -245,7 +271,7 @@
     cv.width = w * k; cv.height = h * k;
     const g = cv.getContext("2d");
     g.drawImage(el, 0, 0, cv.width, cv.height);
-    const [px, py] = st.result.pixel.split(",").map(Number);
+    const [px, py] = String(st.result.pixel).split(",").map(Number);
     g.strokeStyle = "#ff3b3b"; g.lineWidth = 4;
     g.beginPath(); g.arc(px * k, py * k, 22, 0, Math.PI * 2); g.stroke();
     return cv.toDataURL("image/jpeg", 0.9);
@@ -318,6 +344,146 @@
     for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return new Blob([arr], { type: h.slice(5, h.indexOf(";")) });
   }
+
+  // =====================================================================
+  // 📱 手機現場回報（地面搜救人員用）
+  //  A. 回報目前位置：連續取樣 GPS 最多 15 秒，取精度最好的一筆（到 ±10 m 內就提早結束）
+  //  B. 錄影＋GPS 軌跡：開相機錄影，同時每次定位更新就記一筆（時間對齊影片），
+  //     停止後影片載入畫面、軌跡當作 SRT，可用原本的人工點選流程；並可下載影片與 .SRT（桌面版也讀得懂）
+  // 只在 HTTPS 下可用；定位與相機都需要使用者在手機上按「允許」
+  // =====================================================================
+  const GOOD_ACC = 10, SAMPLE_MS = 15000;
+  const phone = { watch: null, rec: null, stream: null, t0: 0, samples: [], chunks: [] };
+
+  function geoError(e) {
+    const msg = { 1: "沒有定位權限：請在瀏覽器／系統設定允許此網站使用位置", 2: "目前收不到 GPS 訊號，請到空曠處再試", 3: "定位逾時，請到空曠處再試" }[e.code] || e.message;
+    setStatus(`❌ ${msg}`, true);
+  }
+
+  function showAcc(p) {
+    $("phoneAcc").textContent = p ? `目前精度 ±${Math.round(p.coords.accuracy)} m（${p.coords.accuracy <= GOOD_ACC ? "良好" : p.coords.accuracy <= 30 ? "普通" : "差"}）` : "";
+  }
+
+  // A. 回報目前位置
+  $("reportBtn").onclick = () => {
+    if (!navigator.geolocation) return setStatus("❌ 這個瀏覽器不支援定位", true);
+    let best = null, n = 0;
+    const btn = $("reportBtn");
+    btn.disabled = true;
+    setStatus("📡 定位中…請站在目標旁邊、手機拿穩（最多 15 秒）");
+    const id = navigator.geolocation.watchPosition((p) => {
+      n++;
+      if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
+      showAcc(p);
+      if (best.coords.accuracy <= GOOD_ACC && n >= 2) finish();
+    }, (e) => { navigator.geolocation.clearWatch(id); btn.disabled = false; geoError(e); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: SAMPLE_MS });
+    const timer = setTimeout(finish, SAMPLE_MS);
+    function finish() {
+      clearTimeout(timer);
+      navigator.geolocation.clearWatch(id);
+      btn.disabled = false;
+      if (!best) return setStatus("❌ 15 秒內沒有取得定位，請到空曠處再試", true);
+      const c = best.coords, warns = ["座標是手機（回報人）所在位置；請確認人就在傷者／目標旁邊"];
+      if (c.accuracy > 15) warns.unshift(`手機 GPS 精度差（±${Math.round(c.accuracy)} m），可能在室內或樹下，建議移到空曠處重新回報`);
+      st.result = { lat: c.latitude, lon: c.longitude, alt_m: null, source: `手機 GPS 回報（±${Math.round(c.accuracy)} m，取樣 ${n} 次）`,
+        method: "地面人員手機定位", source_file: "手機定位回報", srt_file: null, media_time_s: 0, pixel: null,
+        gimbal_pitch: null, accuracy_m: +c.accuracy.toFixed(1), abs_alt_m: c.altitude,
+        aircraft_lat: c.latitude, aircraft_lon: c.longitude, warnings: warns, exported_at: "", confirmed_by: "", reviewer: "" };
+      st.marker = null;
+      drawOverlay();
+      renderPanel();
+      setStatus(`✅ 已取得手機位置（±${Math.round(c.accuracy)} m）；請按「複製」或「匯出」，確認後交給 F450 飛手`);
+    }
+  };
+
+  // B. 錄影＋GPS 軌跡
+  $("recBtn").onclick = async () => {
+    if (phone.rec) return stopRec();
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return setStatus("❌ 這個瀏覽器不支援錄影，請更新瀏覽器或改用「回報目前位置」", true);
+    try {
+      phone.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    } catch (e) {
+      return setStatus(`❌ 無法開啟相機：${e.name === "NotAllowedError" ? "請允許此網站使用相機" : e.message}`, true);
+    }
+    reset();
+    $("empty").hidden = true;
+    video.hidden = false;
+    video.srcObject = phone.stream;
+    video.play();
+    phone.samples = []; phone.chunks = [];
+    phone.t0 = performance.now();
+    phone.watch = navigator.geolocation.watchPosition((p) => {
+      phone.samples.push({ t: (performance.now() - phone.t0) / 1000, lat: p.coords.latitude, lon: p.coords.longitude,
+        acc: p.coords.accuracy, alt: p.coords.altitude });
+      showAcc(p);
+      $("recInfo").textContent = `錄影中 ${((performance.now() - phone.t0) / 1000).toFixed(0)} s｜GPS ${phone.samples.length} 筆`;
+    }, (e) => {
+      // 錄影中偶爾收不到 GPS 很常見：只提示、不中斷錄影；沒權限才是真的錯誤
+      if (e.code === 1) geoError(e);
+      else $("recInfo").textContent = `錄影中｜⚠ GPS 暫時中斷（已記 ${phone.samples.length} 筆），請到空曠處`;
+    }, { enableHighAccuracy: true, maximumAge: 0 });
+    const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+    phone.rec = new MediaRecorder(phone.stream, type ? { mimeType: type } : undefined);
+    phone.rec.ondataavailable = (e) => e.data.size && phone.chunks.push(e.data);
+    phone.rec.onstop = afterRec;
+    phone.rec.start(1000);
+    $("recBtn").textContent = "⏹ 停止錄影";
+    $("recBtn").classList.add("recording");
+    setStatus("🔴 錄影中：請走到目標旁邊並拍到目標，完成後按「停止錄影」");
+  };
+
+  function stopRec() {
+    phone.rec.stop();
+    navigator.geolocation.clearWatch(phone.watch);
+    phone.stream.getTracks().forEach((t) => t.stop());
+    $("recBtn").textContent = "🎥 錄影＋記錄 GPS";
+    $("recBtn").classList.remove("recording");
+  }
+
+  function afterRec() {
+    const type = phone.rec.mimeType || "video/webm";
+    const blob = new Blob(phone.chunks, { type });
+    phone.rec = null;
+    video.srcObject = null;
+    const ext = type.includes("mp4") ? "mp4" : "webm";
+    const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const stem = `PHONE_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const s = phone.samples;
+    if (!s.length) { setStatus("❌ 錄影期間沒有收到任何 GPS 定位，無法產生座標軌跡", true); }
+    // 依定位時間切成 SRT 區塊（每筆持續到下一筆；最後一筆持續 1 秒）
+    $("recInfo").textContent = `錄影完成｜GPS ${s.length} 筆`;
+    const records = s.map((x, i) => ({ index: i + 1, t_start: x.t, t_end: i + 1 < s.length ? s[i + 1].t : x.t + 1,
+      lat: x.lat, lon: x.lon, rel_alt: null, abs_alt: x.alt, gimbal_pitch: null, gimbal_yaw: null, accuracy: x.acc }));
+    if (records.length) records[0].t_start = 0;              // 開頭到第一筆定位之間用第一筆
+    const srtText = toSrt(records);
+    const file = new File([blob], `${stem}.${ext}`, { type });
+    loadMedia(file).then(() => {
+      if (records.length) {
+        st.track = { name: `${stem}.SRT`, records, fixes: records, starts: records.map((r) => r.t_start), warnings: [], isPhone: true };
+        st.srtName = `${stem}.SRT（手機 GPS 軌跡）`;
+      }
+      st.phoneFiles = { video: file, srtText, stem };
+      $("dlRecBtn").hidden = false;
+      renderPanel();
+      setStatus(`✅ 錄影完成：GPS ${records.length} 筆。拖時間軸找到目標畫面 → 按「🎯 人工點選」→ 點目標`);
+    }).catch((e) => setStatus(`❌ ${e.message}`, true));
+  }
+
+  // 產生與 DJI 相同方括號格式的 SRT（桌面版 FDE-GeoPick 也能直接讀）
+  function toSrt(records) {
+    const ts = (t) => { const ms = Math.round(t * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")},${String(ms % 1000).padStart(3, "0")}`; };
+    return records.map((r) => `${r.index}\n${ts(r.t_start)} --> ${ts(r.t_end)}\nPHONE GPS [latitude: ${r.lat.toFixed(7)}] [longitude: ${r.lon.toFixed(7)}] [abs_alt: ${r.abs_alt == null ? 0 : r.abs_alt.toFixed(1)}] [accuracy: ${r.accuracy.toFixed(1)}]\n`).join("\n");
+  }
+
+  $("dlRecBtn").onclick = () => {
+    const f = st.phoneFiles;
+    if (!f) return;
+    download(f.video.name, f.video);
+    download(`${f.stem}.SRT`, f.srtText, "text/plain");
+    setStatus("✅ 已下載影片與 GPS 軌跡 .SRT（可存檔備查，或用桌面版 FDE-GeoPick 開啟）");
+  };
 
   reset();
 })();

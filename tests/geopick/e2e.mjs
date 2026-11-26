@@ -134,6 +134,73 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   await ctx.close();
 }
 
+// 📱 手機現場回報（模擬手機定位＋假相機）
+{
+  const pb = await chromium.launch({ channel: "chrome", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  const ctx = await pb.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, acceptDownloads: true,
+    geolocation: { latitude: 24.682, longitude: 120.97, accuracy: 6 }, permissions: ["geolocation", "camera"] });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.goto("http://127.0.0.1:8275/live/geopick/");
+
+  // A. 回報目前位置
+  await page.click("#reportBtn");
+  await page.waitForFunction(() => /已取得手機位置|❌/.test(document.getElementById("status").textContent), null, { timeout: 20000 });
+  ok((await page.textContent("#oCoord")).trim() === "24.6820000, 120.9700000", `手機回報：取得目前位置（${(await page.textContent("#oCoord")).trim()}）`);
+  ok((await page.textContent("#oSrc")).includes("±6 m"), "手機回報：顯示精度 ±6 m");
+  await page.click("#exportBtn");
+  await page.waitForSelector("#confirm[open]");
+  await page.fill("#cOp", "地面人員甲");
+  await page.check("#cChk");
+  const dls = [];
+  page.on("download", (d) => dls.push(d));
+  await page.click("#cOk");
+  await page.waitForTimeout(2000);
+  const planDl = dls.find((d) => d.suggestedFilename().endsWith(".plan"));
+  let planOk = false;
+  if (planDl) { const p = path.join(OUT, "手機回報.plan"); await planDl.saveAs(p); const pl = JSON.parse(fs.readFileSync(p, "utf8")); planOk = pl.mission.items[0].params[4] === 24.682 && pl.mission.items[0].params[5] === 120.97; }
+  ok(planOk && dls.length === 4, `手機回報：無影像也能確認並匯出 .plan（${dls.length} 個檔）`);
+
+  // B. 錄影＋GPS 軌跡：錄影中移動位置（模擬走到目標旁）
+  await page.click("#recBtn");
+  await page.waitForFunction(() => /錄影中/.test(document.getElementById("status").textContent), null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
+  await ctx.setGeolocation({ latitude: 24.6825, longitude: 120.9705, accuracy: 25 });
+  await page.waitForTimeout(2000);
+  await page.click("#recBtn");
+  await page.waitForFunction(() => /錄影完成|❌/.test(document.getElementById("status").textContent), null, { timeout: 20000 });
+  const recSt = await page.textContent("#status");
+  ok(recSt.includes("錄影完成"), `錄影＋GPS：完成（${recSt.trim()}）`);
+  ok(await page.isVisible("#dlRecBtn"), "錄影＋GPS：出現下載錄影與軌跡按鈕");
+  // 跳到影片尾端點選 → 應取得移動後的位置，並因 ±25 m 出現精度差警告
+  await page.evaluate(() => { const v = document.getElementById("video"); v.currentTime = Math.max(0, (isFinite(v.duration) ? v.duration : 3) - 0.2); });
+  await page.waitForTimeout(800);
+  await page.click("#pickBtn");
+  const b = await page.locator("#stage").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  const c2 = (await page.textContent("#oCoord")).trim();
+  const w2 = await page.textContent("#warn");
+  ok(c2 === "24.6825000, 120.9705000" && w2.includes("拿手機的人") && w2.includes("精度差"), `錄影＋GPS：點選取得當時手機位置與警告（${c2}）`);
+  const dls2 = [];
+  page.on("download", (d) => dls2.push(d));
+  await page.click("#dlRecBtn");
+  await page.waitForTimeout(2000);
+  const srtDl = dls2.find((d) => /\.SRT$/i.test(d.suggestedFilename()));
+  let srtOk = false;
+  if (srtDl) {
+    const p = path.join(OUT, "手機軌跡.SRT");
+    await srtDl.saveAs(p);
+    const C2 = require("../../live/geopick/geopick-core.js");
+    const t = C2.parseSrt(fs.readFileSync(p, "utf8"), "手機軌跡");      // 產生的 SRT 要能被同一個解析器（也是桌面版格式）讀回
+    srtOk = t.fixes.length >= 2 && t.fixes.some((r) => r.lat === 24.6825);
+  }
+  ok(srtOk && dls2.length === 2, `錄影＋GPS：下載影片＋SRT，SRT 可被解析器讀回（${dls2.map((d) => d.suggestedFilename()).join("、")}）`);
+  await page.screenshot({ path: path.join(OUT, "手機回報.png") });
+  ok(errs.length === 0, `手機回報：沒有頁面錯誤${errs.length ? "：" + errs.join(" | ") : ""}`);
+  await pb.close();
+}
+
 // 首頁入口：桌機按鈕列與手機「功能」選單都要有「救援座標」，且排在空域查詢後面
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");

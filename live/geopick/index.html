@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FDE-GeoPick 救援座標拾取（網頁版）</title>
-<link rel="stylesheet" href="style.css?v=20261127e">
+<link rel="stylesheet" href="style.css?v=20261127f">
 </head>
 <body>
 <!-- FDE-GeoPick 網頁版：影片、SRT、照片全部在瀏覽器本機處理，不上傳任何伺服器 -->
@@ -15,6 +15,17 @@
 
 <main class="layout">
   <section class="stage-col">
+    <!-- 📱 手機現場回報：地面搜救人員在傷者旁邊用手機直接回報位置，不需要 DJI 設備 -->
+    <div class="card phone-card">
+      <h2>📱 手機現場回報（地面人員用）</h2>
+      <div class="phone-row">
+        <button class="btn primary" id="reportBtn">📍 我在目標旁：回報目前位置</button>
+        <button class="btn" id="recBtn">🎥 錄影＋記錄 GPS</button>
+        <button class="btn" id="dlRecBtn" hidden>💾 下載錄影與 GPS 軌跡</button>
+      </div>
+      <p class="hint"><span id="phoneAcc"></span> <span id="recInfo"></span><br>站到傷者／目標旁邊再按。手機 GPS 誤差約 3～10 m，室內或樹下更差。第一次使用會詢問位置與相機權限，請按「允許」。</p>
+    </div>
+    <p class="or">── 或用 Avata 影片／照片 ──</p>
     <div class="loader">
       <!-- 實測使用者會在同一個按鈕裡反覆選到 SRT → 拆成兩顆按鈕，各自只列出該類型的檔案 -->
       <label class="btn primary" id="videoBtn">① 選影片／照片（.LRF／.MP4／.JPG）
@@ -102,6 +113,6 @@
 </dialog>
 
 <script src="geopick-core.js?v=20261127"></script>
-<script src="app.js?v=20261127d"></script>
+<script src="app.js?v=20261127h"></script>
 </body>
 </html>

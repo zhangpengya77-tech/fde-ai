@@ -67,3 +67,12 @@ dialog::backdrop { background:rgba(0,0,0,.6); }
 /* 修正：上面 .stage video/img、.empty 設了 display，會蓋掉 hidden 屬性，
    導致照片被空的 video 擠到看不見、「尚未載入」文字一直疊在畫面上 → 一律尊重 hidden */
 [hidden] { display:none !important; }
+/* 手機現場回報區 */
+.phone-card { margin-bottom:8px; border-color:#3ccf7a55; }
+.phone-row { display:flex; flex-wrap:wrap; gap:8px; }
+.phone-row .btn { flex:1 1 200px; }
+#phoneAcc { color:var(--ok); font-weight:700; }
+#recInfo { color:#ff7a7a; font-weight:700; }
+.btn.recording { background:#d33; border-color:#d33; color:#fff; animation:blink 1s infinite; }
+@keyframes blink { 50% { opacity:.6; } }
+.or { text-align:center; color:var(--dim); font-size:13px; margin:6px 0; }
