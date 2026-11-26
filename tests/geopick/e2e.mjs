@@ -44,7 +44,7 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   // 使用者實際遇到的情況：先只選影片 → 紅字提示補選 → 用「補選 SRT」補上（影片不重選）
   await page.setInputFiles("#fileInput", [LRF]);
   await page.waitForFunction(() => /已載入|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
-  ok((await page.textContent("#warn")).includes("補選 SRT"), `${label}：只選影片時提示「補選 SRT」`);
+  ok((await page.textContent("#warn")).includes("選 SRT 飛行紀錄"), `${label}：只選影片時提示選 SRT`);
   await page.evaluate(() => { document.getElementById("status").textContent = ""; });
   await page.setInputFiles("#srtInput", [SRT]);
   // 影片先就緒，SRT（上萬筆）稍後才解析完；等狀態列出現「已載入」或錯誤
@@ -97,7 +97,7 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await page.goto("http://127.0.0.1:8275/live/geopick/");
-  await page.setInputFiles("#fileInput", [SRT]);
+  await page.setInputFiles("#srtInput", [SRT]);
   await page.waitForFunction(() => /已載入 SRT|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
   ok((await page.textContent("#status")).includes("接著請按"), "先選 SRT：提示接著選影片");
   await page.setInputFiles("#fileInput", [LRF]);

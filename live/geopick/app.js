@@ -48,7 +48,7 @@
         try {
           st.track = C.parseSrt(text, srts[0].name);
           st.srtName = srts[0].name;
-          setStatus(`✅ 已載入 SRT：${st.srtName}（${st.track.records.length} 筆）。👉 接著請按「📂 選擇影片＋SRT」選同名的 .LRF 或 .MP4 影片`, true);
+          setStatus(`✅ 已載入 SRT：${st.srtName}（${st.track.records.length} 筆）。👉 接著請按「① 選影片」選同名的 .LRF 影片`, true);
         } catch (err) {
           setStatus(`❌ SRT 解析失敗：${err.message}`, true);
         }
@@ -71,7 +71,7 @@
           st.loadWarn.push(`SRT 解析失敗：${err.message}`);
         }
       } else if (st.kind === "video" && !st.track) {
-        st.loadWarn.push("沒有選到 SRT：請按上方「➕ 補選 SRT」選同名的 .SRT 檔（影片不用重選），或改用手動輸入");
+        st.loadWarn.push("沒有選到 SRT：請按「② 選 SRT 飛行紀錄」選同名的 .SRT 檔（影片不用重選），或改用手動輸入");
       }
       setStatus(`✅ 已載入：${st.mediaName}${st.srtName ? `＋${st.srtName}（${st.track.records.length} 筆）` : ""}`);
     } catch (err) {
@@ -218,7 +218,12 @@
     $("oTime").textContent = r ? `${r.media_time_s.toFixed(2)} s／像素 ${r.pixel}` : "—";
     const list = [...(st.loadWarn || [])];
     if (st.kind === "video" && !st.track) list.unshift("SRT 缺失或無法解析");
-    if (!st.kind && st.track) list.unshift("已有 SRT，但還沒選影片：請按「📂 選擇影片＋SRT」選同名影片");
+    if (!st.kind && st.track) list.unshift("已有 SRT，但還沒選影片：請按「① 選影片」選同名的 .LRF 影片");
+    // 兩顆按鈕旁的載入狀態（打勾＝已選）
+    $("ldVideo").textContent = st.kind ? `✅ ① 影片：${st.mediaName}` : "① 影片：尚未選擇";
+    $("ldSrt").textContent = st.track ? `✅ ② SRT：${st.srtName}` : (st.kind === "photo" ? "② SRT：照片不需要" : "② SRT：尚未選擇");
+    $("ldVideo").className = st.kind ? "ok" : "todo";
+    $("ldSrt").className = st.track || st.kind === "photo" ? "ok" : "todo";
     if (r) list.push(...r.warnings);
     $("warn").innerHTML = [...new Set(list)].map((w) => `<li>${esc(w)}</li>`).join("");
   }

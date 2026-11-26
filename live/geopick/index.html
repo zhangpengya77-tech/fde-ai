@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FDE-GeoPick 救援座標拾取（網頁版）</title>
-<link rel="stylesheet" href="style.css?v=20261127b">
+<link rel="stylesheet" href="style.css?v=20261127d">
 </head>
 <body>
 <!-- FDE-GeoPick 網頁版：影片、SRT、照片全部在瀏覽器本機處理，不上傳任何伺服器 -->
@@ -16,14 +16,15 @@
 <main class="layout">
   <section class="stage-col">
     <div class="loader">
-      <label class="btn primary">📂 選擇影片＋SRT（可一次多選）
-        <input id="fileInput" type="file" multiple accept="video/*,.mp4,.MP4,.mov,.lrf,.LRF,.srt,.SRT,image/jpeg,.jpg,.JPG">
+      <!-- 實測使用者會在同一個按鈕裡反覆選到 SRT → 拆成兩顆按鈕，各自只列出該類型的檔案 -->
+      <label class="btn primary" id="videoBtn">① 選影片／照片（.LRF／.MP4／.JPG）
+        <input id="fileInput" type="file" accept="video/*,.mp4,.MP4,.mov,.MOV,.lrf,.LRF,image/jpeg,.jpg,.JPG">
       </label>
-      <!-- 補選 SRT：只選 .SRT 檔，不會重新載入影片 -->
-      <label class="btn">➕ 補選 SRT
+      <label class="btn primary" id="srtBtn">② 選 SRT 飛行紀錄（.SRT）
         <input id="srtInput" type="file" accept=".srt,.SRT">
       </label>
-      <p class="hint">影片與同名 <b>.SRT</b> 一起選。4K 原片手機可能無法播放，建議選 DJI 的 <b>.LRF</b> 預覽檔（時間軸相同）。<br>🔒 檔案只在你的裝置上處理，不會上傳。</p>
+      <p class="hint">兩顆都要選、順序不拘，<b>檔名前段要相同</b>（例：<code>DJI_…_0022_D.LRF</code> 配 <code>DJI_…_0022_D.SRT</code>）。4K 原片瀏覽器常播不出來，影片請選 DJI 的 <b>.LRF</b> 預覽檔（時間軸相同）。<br>🔒 檔案只在你的裝置上處理，不會上傳。</p>
+      <p class="loaded" id="loaded"><span id="ldVideo">① 影片：尚未選擇</span>　<span id="ldSrt">② SRT：尚未選擇</span></p>
     </div>
     <div class="stage" id="stage">
       <video id="video" playsinline muted preload="auto"></video>
@@ -101,6 +102,6 @@
 </dialog>
 
 <script src="geopick-core.js?v=20261127"></script>
-<script src="app.js?v=20261127c"></script>
+<script src="app.js?v=20261127d"></script>
 </body>
 </html>
