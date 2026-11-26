@@ -26,14 +26,35 @@
     const isSrt = (f) => /\.srt$/i.test(f.name);
     const media = files.find((f) => !isSrt(f));
     const srts = files.filter(isSrt);
-    // 只選了 SRT、而且已經有影片 → 補上 SRT，不重新載入影片（使用者常先選影片、之後才發現要 SRT）
-    const addOnly = !media && st.kind === "video";
-    if (addOnly) {
+    // 實測使用者常一次只選一個檔：先選影片或先選 SRT 都要能接續，不可互相清掉
+    //  - 只選 SRT、已有影片 → 補上 SRT，不重載影片
+    //  - 只選影片、先前只載入了 SRT（沒有影片）→ 保留那份 SRT
+    const addSrtOnly = !media && st.kind === "video";
+    const keepTrack = media && !srts.length && !st.kind && st.track ? { track: st.track, srtName: st.srtName } : null;
+    if (addSrtOnly) {
       st.loadWarn = st.loadWarn.filter((w) => !/沒有選到 SRT|SRT 解析失敗|不同名/.test(w));
       st.result = null; st.marker = null; drawOverlay();
     } else reset();
     try {
       if (media) await loadMedia(media);
+      if (keepTrack) {
+        Object.assign(st, keepTrack);
+        if (keepTrack.srtName.replace(/\.[^.]+$/, "").toLowerCase() !== media.name.replace(/\.[^.]+$/, "").toLowerCase())
+          st.loadWarn.push(`SRT 檔名（${keepTrack.srtName}）與影片（${media.name}）不同名，請確認是同一趟飛行`);
+      }
+      if (!media && !st.kind && srts.length) {
+        // 只有 SRT、還沒有影片：解析後提示接著選影片
+        const text = await srts[0].text();
+        try {
+          st.track = C.parseSrt(text, srts[0].name);
+          st.srtName = srts[0].name;
+          setStatus(`✅ 已載入 SRT：${st.srtName}（${st.track.records.length} 筆）。👉 接著請按「📂 選擇影片＋SRT」選同名的 .LRF 或 .MP4 影片`, true);
+        } catch (err) {
+          setStatus(`❌ SRT 解析失敗：${err.message}`, true);
+        }
+        renderPanel();
+        return;
+      }
       // 優先找同名 SRT；只選了一個 SRT 就直接用
       const stem = (media ? media.name : st.mediaName).replace(/\.[^.]+$/, "").toLowerCase() || null;
       const srt = srts.find((f) => f.name.replace(/\.[^.]+$/, "").toLowerCase() === stem) || (srts.length === 1 ? srts[0] : null);
@@ -49,7 +70,7 @@
         } catch (err) {
           st.loadWarn.push(`SRT 解析失敗：${err.message}`);
         }
-      } else if (st.kind === "video") {
+      } else if (st.kind === "video" && !st.track) {
         st.loadWarn.push("沒有選到 SRT：請按上方「➕ 補選 SRT」選同名的 .SRT 檔（影片不用重選），或改用手動輸入");
       }
       setStatus(`✅ 已載入：${st.mediaName}${st.srtName ? `＋${st.srtName}（${st.track.records.length} 筆）` : ""}`);
@@ -197,6 +218,7 @@
     $("oTime").textContent = r ? `${r.media_time_s.toFixed(2)} s／像素 ${r.pixel}` : "—";
     const list = [...(st.loadWarn || [])];
     if (st.kind === "video" && !st.track) list.unshift("SRT 缺失或無法解析");
+    if (!st.kind && st.track) list.unshift("已有 SRT，但還沒選影片：請按「📂 選擇影片＋SRT」選同名影片");
     if (r) list.push(...r.warnings);
     $("warn").innerHTML = [...new Set(list)].map((w) => `<li>${esc(w)}</li>`).join("");
   }

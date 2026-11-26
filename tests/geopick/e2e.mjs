@@ -92,6 +92,25 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   await ctx.close();
 }
 
+// 使用者實際遇到的情況二：先只選 SRT（沒有影片）→ 再只選影片 → SRT 要保留、座標可算
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("http://127.0.0.1:8275/live/geopick/");
+  await page.setInputFiles("#fileInput", [SRT]);
+  await page.waitForFunction(() => /已載入 SRT|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+  ok((await page.textContent("#status")).includes("接著請按"), "先選 SRT：提示接著選影片");
+  await page.setInputFiles("#fileInput", [LRF]);
+  await page.waitForFunction(() => /已載入：.*SRT/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+  await page.evaluate(() => { document.getElementById("video").currentTime = 34.968; });
+  await page.waitForFunction(() => !document.getElementById("video").seeking && Math.abs(document.getElementById("video").currentTime - 34.968) < 0.05);
+  await page.click("#pickBtn");
+  const b = await page.locator("#stage").boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  ok((await page.textContent("#oCoord")).trim() === "24.6819460, 120.9696810", "先 SRT 後影片：SRT 保留、座標正確");
+  await ctx.close();
+}
+
 // 首頁入口：桌機按鈕列與手機「功能」選單都要有「救援座標」，且排在空域查詢後面
 const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
