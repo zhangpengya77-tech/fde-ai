@@ -12,18 +12,30 @@
     picking: false, result: null, marker: null, url: null };
 
   // ---------------- 載入檔案 ----------------
-  $("fileInput").addEventListener("change", async (e) => {
-    const files = [...e.target.files];
-    e.target.value = "";
+  // 主選檔與「補選 SRT」共用同一套流程（只選 SRT 且已有影片時，只補 SRT 不重載影片）
+  for (const id of ["fileInput", "srtInput"]) {
+    $(id).addEventListener("change", (e) => {
+      const files = [...e.target.files];
+      e.target.value = "";
+      handleFiles(files);
+    });
+  }
+
+  async function handleFiles(files) {
     if (!files.length) return;
     const isSrt = (f) => /\.srt$/i.test(f.name);
     const media = files.find((f) => !isSrt(f));
     const srts = files.filter(isSrt);
-    reset();
+    // 只選了 SRT、而且已經有影片 → 補上 SRT，不重新載入影片（使用者常先選影片、之後才發現要 SRT）
+    const addOnly = !media && st.kind === "video";
+    if (addOnly) {
+      st.loadWarn = st.loadWarn.filter((w) => !/沒有選到 SRT|SRT 解析失敗|不同名/.test(w));
+      st.result = null; st.marker = null; drawOverlay();
+    } else reset();
     try {
       if (media) await loadMedia(media);
       // 優先找同名 SRT；只選了一個 SRT 就直接用
-      const stem = media ? media.name.replace(/\.[^.]+$/, "").toLowerCase() : null;
+      const stem = (media ? media.name : st.mediaName).replace(/\.[^.]+$/, "").toLowerCase() || null;
       const srt = srts.find((f) => f.name.replace(/\.[^.]+$/, "").toLowerCase() === stem) || (srts.length === 1 ? srts[0] : null);
       if (srt) {
         const text = await srt.text();
@@ -31,21 +43,21 @@
           st.track = C.parseSrt(text, srt.name);
           st.srtName = srt.name;
           // 逐幀固定以 30fps 計算：LRF 預覽檔為 29.97fps，而 SRT 依 4K 原片可能是 60fps，不能直接拿來當步長
-          if (srt.name.replace(/\.[^.]+$/, "").toLowerCase() !== stem && media)
+          if (srt.name.replace(/\.[^.]+$/, "").toLowerCase() !== stem && st.kind === "video")
             st.loadWarn.push(`SRT 檔名（${srt.name}）與影片不同名，請確認是同一趟飛行`);
           st.loadWarn.push(...st.track.warnings);
         } catch (err) {
           st.loadWarn.push(`SRT 解析失敗：${err.message}`);
         }
       } else if (st.kind === "video") {
-        st.loadWarn.push("沒有選到 SRT：無法自動取得飛機座標，請一起選同名 .SRT，或改用手動輸入");
+        st.loadWarn.push("沒有選到 SRT：請按上方「➕ 補選 SRT」選同名的 .SRT 檔（影片不用重選），或改用手動輸入");
       }
       setStatus(`✅ 已載入：${st.mediaName}${st.srtName ? `＋${st.srtName}（${st.track.records.length} 筆）` : ""}`);
     } catch (err) {
       setStatus(`❌ ${err.message}`, true);
     }
     renderPanel();
-  });
+  }
 
   function reset() {
     if (st.url) URL.revokeObjectURL(st.url);

@@ -41,7 +41,12 @@ for (const [label, vp] of [["桌機", { width: 1440, height: 900 }], ["手機", 
   await page.click("#stage");
   ok((await page.textContent("#status")).includes("請先選擇"), `${label}：未載入時點畫面有提示`);
 
-  await page.setInputFiles("#fileInput", [LRF, SRT]);
+  // 使用者實際遇到的情況：先只選影片 → 紅字提示補選 → 用「補選 SRT」補上（影片不重選）
+  await page.setInputFiles("#fileInput", [LRF]);
+  await page.waitForFunction(() => /已載入|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
+  ok((await page.textContent("#warn")).includes("補選 SRT"), `${label}：只選影片時提示「補選 SRT」`);
+  await page.evaluate(() => { document.getElementById("status").textContent = ""; });
+  await page.setInputFiles("#srtInput", [SRT]);
   // 影片先就緒，SRT（上萬筆）稍後才解析完；等狀態列出現「已載入」或錯誤
   await page.waitForFunction(() => /已載入|❌/.test(document.getElementById("status").textContent), null, { timeout: 60000 });
   const stTxt = await page.textContent("#status");
