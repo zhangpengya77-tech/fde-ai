@@ -67,6 +67,15 @@ def _metadata(relative_path: Path) -> dict[str, str]:
             "description_zh": "航拍影像測繪、正射影像與 3D 建模教學工具。",
             "description_en": "Aerial mapping, orthophoto, and 3D modelling training tool.",
         }
+    # FDE 自行開發的地面站（基於 QGroundControl 開源版）：必須排在「qgc」規則之前，
+    # 否則路徑含 qgc 會被誤標成 HQGC Student。
+    if "fde-qgc" in path_value or "fde_qgc" in path_value:
+        return {
+            "category": "ground-station",
+            "display_name": "FDE-QGC 地面站（編隊版）",
+            "description_zh": "FDE 自研地面站：多機仿真、隊形庫與一鍵編隊部署（編隊指令僅限模擬機）。",
+            "description_en": "FDE ground station: multi-vehicle simulation, formation library and one-click formation deploy (simulators only).",
+        }
     if "missionplanner" in path_value:
         return {
             "category": "ground-station",
