@@ -72,6 +72,8 @@ body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Microsoft Jheng
 }
 @media (max-width: 600px) { .pl-head { padding: 8px; } .pl-toolbar { padding: 8px; } .pl-attr { bottom: 52px; } }
 /* P3：SITL 第 1 架位置與狀態文字 */
+/* SITL 標記：半透明、不擋點擊，字樣放右下方，避免蓋住航點標號 */
+.pl-sitl { pointer-events: none; opacity: .85; }
 .pl-sitl circle { fill: #a855f7; }
-.pl-sitl text { fill: #a855f7; font-size: 13px; font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.pl-sitl text { fill: #a855f7; font-size: 13px; font-weight: 800; text-anchor: start; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 .pl-info[data-kind="ok"] { color: var(--ok); } .pl-info[data-kind="bad"] { color: var(--bad); }

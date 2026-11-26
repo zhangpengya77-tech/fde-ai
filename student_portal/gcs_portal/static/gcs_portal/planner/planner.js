@@ -63,7 +63,7 @@ function drawOverlay() {
   });
   if (preview.on) { const p = toScreen(preview.pos); h += `<g class="pl-drone" transform="translate(${p.x},${p.y})"><circle r="11"/></g>`; }
   // SITL 第 1 架的即時位置（來自 Gateway 遙測；斷線時 sitlPos 會清空）
-  if (sitlPos) { const p = toScreen(sitlPos); h += `<g class="pl-drone pl-sitl" transform="translate(${p.x},${p.y})"><circle r="11"/><text y="-16">SITL</text></g>`; }
+  if (sitlPos) { const p = toScreen(sitlPos); h += `<g class="pl-drone pl-sitl" transform="translate(${p.x},${p.y})"><circle r="9"/><text x="14" y="22">SITL</text></g>`; }
   svg.innerHTML = h;
 }
 
