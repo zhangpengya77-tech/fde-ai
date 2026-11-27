@@ -124,7 +124,7 @@ try {
 
   // ===== 入口開關（預設關閉、?omni=1 才顯示） =====
   const src = fs.readFileSync(path.join(root, 'src/programs.js'), 'utf8');
-  check('主站入口預設關閉（OMNI_LAB_ENTRY = false）', /const OMNI_LAB_ENTRY = false;/.test(src) && src.includes('/live/omni/'));
+  check('主站入口已開啟（OMNI_LAB_ENTRY = true）', /const OMNI_LAB_ENTRY = true;/.test(src) && src.includes('/live/omni/'));
 } finally {
   await browser.close(); server.close();
   const errors = logs.filter((l) => !/favicon/.test(l));

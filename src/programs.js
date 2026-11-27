@@ -104,7 +104,7 @@
   // ───────── 全驅動飛行實驗室入口（2026-11-27，功能開關）─────────
   // 預設關閉：正式站看不到任何改變。預覽時在網址加 ?omni=1；使用者說「更新正式站」並同意開入口後才改成 true。
   // 入口連到獨立模組 /live/omni/（靜態檔，不改既有課程、登入與後台）。
-  const OMNI_LAB_ENTRY = false;
+  const OMNI_LAB_ENTRY = true;   // 2026-11-27 使用者同意「更新正式站並開入口」
   const omniEntryOn = () => OMNI_LAB_ENTRY || /[?&]omni=1\b/.test(location.search);
   // 圖示：六軸機身＋環繞箭頭（代表任意姿態翻轉）
   ZONE_ICONS.omni = '<svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="5"/><path d="M32 27V15M32 37v12M27.7 29.5 17.3 23.5M36.3 34.5l10.4 6M27.7 34.5l-10.4 6M36.3 29.5l10.4-6"/><path d="M10 20a26 26 0 0 1 40-10"/><path d="m46 6 4 4-5 2"/></g></svg>';
