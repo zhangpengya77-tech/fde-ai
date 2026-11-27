@@ -1,0 +1,90 @@
+/* FDE 全驅動飛行實驗室樣式（2026-11-27）：深色儀表風，3D 畫面滿版，資訊浮在左右兩側；手機改上下排並出現觸控搖桿 */
+:root { --bg: #0b1118; --panel: rgba(14, 22, 32, .82); --line: #24364a; --text: #e6eef7; --muted: #8aa0b6; --accent: #2fd0a0; --warn: #ff6b6b; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; overflow: hidden; touch-action: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+.om-top { position: fixed; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: rgba(8, 14, 22, .9); border-bottom: 1px solid var(--line); z-index: 10; }
+.om-back { color: var(--text); text-decoration: none; font-size: 22px; padding: 0 6px; }
+.om-title { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+.om-title strong { font-size: 16px; white-space: nowrap; }
+.om-title small { color: var(--muted); font-size: 10px; letter-spacing: .08em; }
+.om-mode { margin-left: auto; display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.om-mode button { border: 0; background: transparent; padding: 7px 12px; font-size: 13px; }
+.om-mode button.active { background: var(--accent); color: #062018; font-weight: 700; }
+.om-help-btn { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+
+.om-stage { position: fixed; top: 52px; left: 0; right: 0; bottom: 0; }
+.om-stage canvas { display: block; width: 100%; height: 100%; }
+.om-hud { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 10px; width: 270px; pointer-events: none; }
+.om-hud--left { left: 10px; }
+.om-hud--right { right: 10px; }
+.om-card { pointer-events: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; backdrop-filter: blur(6px); }
+.om-card-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+.om-card-title small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.om-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.om-presets button, .om-missions button { border: 1px solid var(--line); background: #13202e; border-radius: 8px; padding: 7px 4px; font-size: 12.5px; }
+.om-presets button:disabled { opacity: .35; cursor: not-allowed; }
+.om-presets .om-accent { background: #133a30; border-color: var(--accent); }
+.om-toggle { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.om-toggle input { accent-color: var(--accent); }
+.om-note { margin: 8px 0 0; font-size: 12px; color: #ffd27a; line-height: 1.5; }
+.om-readout { font-size: 12.5px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+.om-readout b { color: var(--accent); font-weight: 600; }
+.om-readout .om-sat { color: var(--warn); }
+.om-missions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.om-missions button.active { border-color: var(--accent); background: #133a30; }
+.om-mission-status { margin-top: 8px; font-size: 12.5px; line-height: 1.5; min-height: 2.6em; }
+.om-mission-status.success { color: var(--accent); }
+.om-mission-status.failed { color: var(--warn); }
+.om-progress { height: 6px; background: #1b2a3a; border-radius: 99px; overflow: hidden; margin-top: 6px; }
+.om-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.om-thrusts { display: grid; gap: 4px; }
+.om-thrust { display: grid; grid-template-columns: 22px 1fr 76px; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.om-thrust .bar { position: relative; height: 9px; background: #1b2a3a; border-radius: 99px; overflow: hidden; }
+.om-thrust .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3c5268; }
+.om-thrust .bar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }
+.om-thrust b { text-align: right; color: var(--text); font-weight: 500; }
+
+.om-sticks { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: none; justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none; }
+.om-stick { position: relative; width: 128px; height: 128px; border-radius: 50%; background: rgba(20, 34, 48, .55); border: 1px solid var(--line); pointer-events: auto; touch-action: none; }
+.om-stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: rgba(47, 208, 160, .55); border: 1px solid var(--accent); }
+.om-stick span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
+.om-attbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; pointer-events: auto; margin-bottom: 8px; }
+.om-attbtns button { border: 1px solid var(--line); background: rgba(19, 32, 46, .85); border-radius: 10px; padding: 9px 10px; font-size: 13px; touch-action: none; user-select: none; }
+.om-attbtns button.held { background: #133a30; border-color: var(--accent); }
+.om-keys { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 12px; color: var(--muted); background: rgba(8, 14, 22, .7); padding: 6px 12px; border-radius: 99px; white-space: nowrap; }
+
+.om-help { position: fixed; inset: 0; z-index: 20; background: rgba(3, 7, 12, .7); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.om-help[hidden] { display: none; }
+.om-help-box { position: relative; max-width: 720px; max-height: 86vh; overflow: auto; background: #0f1824; border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; line-height: 1.75; font-size: 14.5px; }
+.om-help-box h2 { font-size: 17px; margin: 14px 0 6px; color: var(--accent); }
+.om-help-box h2:first-of-type { margin-top: 0; }
+.om-close { position: absolute; right: 12px; top: 8px; border: 0; background: transparent; font-size: 26px; color: var(--muted); }
+.om-small { color: var(--muted); font-size: 12px; }
+
+/* 觸控裝置：顯示搖桿，隱藏鍵盤提示 */
+@media (pointer: coarse) {
+  .om-sticks { display: flex; }
+  .om-keys { display: none; }
+}
+/* 手機：資訊卡縮小、改到上方兩欄 */
+@media (max-width: 760px) {
+  .om-top { gap: 8px; padding: 0 8px; }
+  .om-title small { display: none; }               /* 手機：英文副標收起，避免頁首擠成兩行 */
+  .om-help-btn { font-size: 12px; padding: 6px 9px; white-space: nowrap; }
+  .om-title strong { font-size: 14px; }
+  .om-mode button { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+  .om-hud { width: calc(50% - 15px); gap: 6px; }
+  .om-card { padding: 7px 8px; border-radius: 10px; }
+  .om-card-title { font-size: 12px; margin-bottom: 5px; }
+  .om-presets { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .om-presets button, .om-missions button { padding: 5px 2px; font-size: 11.5px; }
+  .om-missions { grid-template-columns: 1fr; }
+  .om-readout { font-size: 11px; line-height: 1.55; }
+  .om-hud--right .om-card:last-child { display: none; }   /* 手機省空間：推力長條收起（3D 箭頭仍看得到） */
+  .om-note { font-size: 11px; }
+  .om-stick { width: 108px; height: 108px; }
+  .om-stick i { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  .om-attbtns button { padding: 8px 6px; font-size: 12px; }
+}

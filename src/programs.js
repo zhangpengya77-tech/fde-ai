@@ -101,15 +101,27 @@
   const YOUTH_LAB_ENTRY = true;   // 2026-11-20 使用者同意開啟入口
   const youthEntryOn = () => YOUTH_LAB_ENTRY || /[?&]youth=1\b/.test(location.search);
   ZONE_ICONS.youth = '<svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 8h12M28 8v14L14 50a4 4 0 0 0 3.6 6h28.8A4 4 0 0 0 50 50L36 22V8"/><path d="M20 40h24"/><circle cx="28" cy="47" r="2.2" fill="currentColor"/><circle cx="37" cy="44" r="1.6" fill="currentColor"/></g></svg>';
+  // ───────── 全驅動飛行實驗室入口（2026-11-27，功能開關）─────────
+  // 預設關閉：正式站看不到任何改變。預覽時在網址加 ?omni=1；使用者說「更新正式站」並同意開入口後才改成 true。
+  // 入口連到獨立模組 /live/omni/（靜態檔，不改既有課程、登入與後台）。
+  const OMNI_LAB_ENTRY = true;   // 2026-11-27 使用者同意「更新正式站並開入口」
+  const omniEntryOn = () => OMNI_LAB_ENTRY || /[?&]omni=1\b/.test(location.search);
+  // 圖示：六軸機身＋環繞箭頭（代表任意姿態翻轉）
+  ZONE_ICONS.omni = '<svg viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="5"/><path d="M32 27V15M32 37v12M27.7 29.5 17.3 23.5M36.3 34.5l10.4 6M27.7 34.5l-10.4 6M36.3 29.5l10.4-6"/><path d="M10 20a26 26 0 0 1 40-10"/><path d="m46 6 4 4-5 2"/></g></svg>';
   function specialZones() {
     const youth = youthEntryOn() ? `<a class="pg-zone" href="/live/youth/" data-zone-link="youth">
           <span class="pg-zone-icon" aria-hidden="true">${ZONE_ICONS.youth}</span>
           <span class="pg-zone-en">YOUTH DRONE STEM LAB</span>
           <span class="pg-zone-title">青少年無人機科學實驗室</span>
         </a>` : '';
+    const omni = omniEntryOn() ? `<a class="pg-zone" href="/live/omni/" data-zone-link="omni">
+          <span class="pg-zone-icon" aria-hidden="true">${ZONE_ICONS.omni}</span>
+          <span class="pg-zone-en">OMNIDIRECTIONAL FLIGHT LAB</span>
+          <span class="pg-zone-title">全驅動飛行實驗室</span>
+        </a>` : '';
     return `<section class="pg-zones" aria-label="專項課程專區">
       <p class="pg-section-title"><span>專項課程專區</span><em>SPECIAL PROGRAMS</em></p>
-      <div class="pg-zone-grid">${youth}${SPECIAL_ZONES.map((z) => `<button type="button" class="pg-zone" data-zone="${z.id}" aria-haspopup="dialog">
+      <div class="pg-zone-grid">${youth}${omni}${SPECIAL_ZONES.map((z) => `<button type="button" class="pg-zone" data-zone="${z.id}" aria-haspopup="dialog">
           <span class="pg-zone-icon" aria-hidden="true">${ZONE_ICONS[z.id]}</span>
           <span class="pg-zone-en">${z.en}</span>
           <span class="pg-zone-title">${esc(z.title)}</span>
