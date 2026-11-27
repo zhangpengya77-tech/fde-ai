@@ -10,30 +10,30 @@ $repoRoot = (Resolve-Path (Join-Path $liteRoot '..\..')).Path
 $buildText = Get-Content -LiteralPath (Join-Path $liteRoot 'build-lite-setup.ps1') -Raw
 
 foreach ($expected in @(
-    'AppVersion=1.1.0',
+    'AppVersion=1.2.0',
     'DefaultDirName={localappdata}\FDE-AI-YOLO',
     'PrivilegesRequired=lowest',
-    'OutputBaseFilename=FDE-AI-YOLO-Student-Lite-Setup-v1.1'
+    'OutputBaseFilename=FDE-AI-YOLO-Student-Lite-Setup-v1.2'
 )) {
     if (-not $text.Contains($expected)) {
-        throw "Lite installer is missing required v1.1 setting: $expected"
+        throw "Lite installer is missing required v1.2 setting: $expected"
     }
 }
 
 if ($text -match '(?im)^\s*DefaultDirName\s*=\s*C:\\FDE-AI' -or $text -match '(?im)^\s*PrivilegesRequired\s*=\s*admin') {
-    throw 'Lite v1.1 must install per-user without requiring administrator-owned C:\FDE-AI.'
+    throw 'Lite v1.2 must install per-user without requiring administrator-owned C:\FDE-AI.'
 }
 
 if ($text -match '(?im)^\s*Filename:.*netsh\.exe') {
-    throw 'Lite v1.1 is local-only and must not require elevated firewall changes.'
+    throw 'Lite v1.2 is local-only and must not require elevated firewall changes.'
 }
 
 foreach ($expected in @(
-    'FDE-AI-YOLO-Student-Lite-Setup-v1.1.exe',
-    'FDE-AI-YOLO-Student-Lite-Setup-v1.1.sha256.txt'
+    'FDE-AI-YOLO-Student-Lite-Setup-v1.2.exe',
+    'FDE-AI-YOLO-Student-Lite-Setup-v1.2.sha256.txt'
 )) {
     if (-not $buildText.Contains($expected)) {
-        throw "Lite build does not publish required v1.1 artifact: $expected"
+        throw "Lite build does not publish required v1.2 artifact: $expected"
     }
 }
 

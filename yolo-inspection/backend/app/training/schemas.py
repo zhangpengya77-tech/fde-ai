@@ -25,6 +25,8 @@ class TrainingTaskCreate(BaseModel):
     optimizer: str | None = Field(default=None, max_length=64)
     lr0: float | None = Field(default=None, gt=0)
     patience: int | None = Field(default=None, ge=0)
+    fliplr: float | None = Field(default=None, ge=0.0, le=1.0)
+    flipud: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 class TrainingTaskResumeRequest(BaseModel):
@@ -54,6 +56,8 @@ class TrainingTaskResponse(BaseModel):
     optimizer: str | None
     lr0: float | None
     patience: int | None
+    fliplr: float | None = None
+    flipud: float | None = None
     command_preview: str | None
     export_path: str | None
     data_yaml_path: str | None

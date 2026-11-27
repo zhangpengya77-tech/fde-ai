@@ -126,6 +126,8 @@ class TrainingService:
                 optimizer=payload.optimizer,
                 lr0=payload.lr0,
                 patience=payload.patience,
+                fliplr=payload.fliplr,
+                flipud=payload.flipud,
                 resume=resume_epoch,
             )
             task = TrainingTask(
@@ -324,4 +326,8 @@ class TrainingService:
 
 
 def task_response(task: TrainingTask) -> TrainingTaskResponse:
-    return TrainingTaskResponse.model_validate(task)
+    response = TrainingTaskResponse.model_validate(task)
+    config = task.config_json or {}
+    response.fliplr = config.get("fliplr")
+    response.flipud = config.get("flipud")
+    return response

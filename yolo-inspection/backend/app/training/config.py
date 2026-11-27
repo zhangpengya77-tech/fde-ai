@@ -77,6 +77,8 @@ def build_training_command(
     optimizer: str | None = None,
     lr0: float | None = None,
     patience: int | None = None,
+    fliplr: float | None = None,
+    flipud: float | None = None,
     resume: bool = False,
 ) -> TrainingCommand:
     run_path = Path(run_dir).resolve()
@@ -103,6 +105,12 @@ def build_training_command(
         args.append(f"lr0={lr0}")
     if patience is not None:
         args.append(f"patience={patience}")
+    # Direction-class tasks (CW/CCW) break under horizontal flip: a mirrored CW
+    # sample looks exactly like CCW. Ultralytics defaults to fliplr=0.5, which
+    # silently contaminated every earlier run, so an omitted value now means 0.0
+    # and both flags are always passed explicitly to the CLI.
+    args.append(f"fliplr={0.0 if fliplr is None else fliplr}")
+    args.append(f"flipud={0.0 if flipud is None else flipud}")
     if resume:
         # The selected managed checkpoint is already the model reference. This
         # matches upstream: loading that model and passing resume=True makes

@@ -8,7 +8,7 @@
 [Setup]
 AppId={{C05E763A-D18F-49C4-B797-ECE91796F8B1}
 AppName=FDE-AI YOLO训练平台 Lite
-AppVersion=1.1.0
+AppVersion=1.2.0
 AppPublisher=FDE-AI
 DefaultDirName={localappdata}\FDE-AI-YOLO
 DefaultGroupName=FDE-AI YOLO训练平台
@@ -16,7 +16,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputRoot}
-OutputBaseFilename=FDE-AI-YOLO-Student-Lite-Setup-v1.1
+OutputBaseFilename=FDE-AI-YOLO-Student-Lite-Setup-v1.2
 Compression=lzma2/ultra64
 SolidCompression=yes
 LZMAUseSeparateProcess=yes

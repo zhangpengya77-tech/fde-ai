@@ -63,7 +63,7 @@ Remove-Caches $payload
 $commit = (git -C $repo rev-parse HEAD).Trim()
 $info = @(
     'Product=FDE-AI YOLO训练平台 Lite 在线版'
-    'LiteVersion=1.1.0'
+    'LiteVersion=1.2.0'
     "GitCommit=$commit"
     "BuildUtc=$([DateTime]::UtcNow.ToString('O'))"
     'Python=3.12 managed by bundled uv'

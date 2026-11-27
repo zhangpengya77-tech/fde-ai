@@ -61,6 +61,12 @@ class TrainingRunner:
                         stdout=subprocess.PIPE,
                         stderr=subprocess.STDOUT,
                         text=True,
+                        # Ultralytics emits UTF-8 progress output. On Chinese
+                        # Windows the default locale codec is GBK, so decoding
+                        # without an explicit encoding raised UnicodeDecodeError
+                        # and marked successfully finished runs as failed.
+                        encoding="utf-8",
+                        errors="replace",
                         bufsize=1,
                         shell=False,
                         start_new_session=os.name == "posix",

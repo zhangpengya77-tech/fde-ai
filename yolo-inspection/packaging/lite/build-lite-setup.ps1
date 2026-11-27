@@ -13,8 +13,8 @@ $release = Join-Path $repo 'release\student_lite'
 $deliveryRoot = Split-Path $repo -Parent
 & $iscc "/DSourceRoot=$payload" "/DOutputRoot=$release" (Join-Path $PSScriptRoot 'FDE-AI-YOLO-Student-Lite.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Lite Setup compilation failed.' }
-$fileName = 'FDE-AI-YOLO-Student-Lite-Setup-v1.1.exe'
-$hashFileName = 'FDE-AI-YOLO-Student-Lite-Setup-v1.1.sha256.txt'
+$fileName = 'FDE-AI-YOLO-Student-Lite-Setup-v1.2.exe'
+$hashFileName = 'FDE-AI-YOLO-Student-Lite-Setup-v1.2.sha256.txt'
 $setup = Join-Path $release $fileName
 if (-not (Test-Path -LiteralPath $setup)) { throw "Lite Setup missing: $setup" }
 $size = (Get-Item -LiteralPath $setup).Length
