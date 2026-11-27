@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- FDE 全驅動飛行實驗室（2026-11-27）
+     對照「一般四軸（欠驅動）」與「全驅動六軸」：不傾斜平移、側身 90° 懸停、倒飛、720° 翻滾、側身穿窄縫。
+     概念參照公開的全驅動多旋翼研究與新機文案，程式、模型、介面由 FDE 自行撰寫，不使用任何廠牌名稱或素材。 -->
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>全驅動飛行實驗室｜FDE-AI</title>
+  <link rel="stylesheet" href="./omni.css?v=1">
+  <script type="importmap">{"imports":{"three":"/f450-twin/vendor/three/three.module.min.js","three/addons/":"/f450-twin/vendor/three/addons/"}}</script>
+</head>
+<body>
+  <header class="om-top">
+    <a class="om-back" href="/platform/" aria-label="回課程平台">←</a>
+    <div class="om-title"><strong>全驅動飛行實驗室</strong><small>OMNIDIRECTIONAL FLIGHT LAB</small></div>
+    <div class="om-mode" role="group" aria-label="機型">
+      <button data-mode="quad">一般四軸</button>
+      <button data-mode="omni" class="active">全驅動六軸</button>
+    </div>
+    <button class="om-help-btn" id="om-help-btn">原理</button>
+  </header>
+
+  <main class="om-stage" id="om-stage">
+    <div class="om-hud om-hud--left">
+      <div class="om-card">
+        <div class="om-card-title">姿態（全驅動可獨立控制）</div>
+        <div class="om-presets">
+          <button data-preset="level">水平</button>
+          <button data-preset="side">側身 90°</button>
+          <button data-preset="inverted">倒飛 180°</button>
+          <button data-preset="nose">機頭朝下</button>
+          <button data-preset="flip720" class="om-accent">720° 翻滾</button>
+          <button data-preset="reset">重設</button>
+        </div>
+        <p class="om-note" id="om-quad-note" hidden>一般四軸的姿態由「要往哪飛」決定：往前飛就必須往前傾，無法側身懸停或倒飛。</p>
+      </div>
+      <div class="om-card om-readout" id="om-readout"></div>
+    </div>
+
+    <div class="om-hud om-hud--right">
+      <div class="om-card">
+        <div class="om-card-title">挑戰關卡</div>
+        <div class="om-missions" id="om-missions"></div>
+        <div class="om-mission-status" id="om-mission-status">自由飛行：用搖桿或鍵盤操作</div>
+        <div class="om-progress"><i id="om-progress"></i></div>
+      </div>
+      <div class="om-card">
+        <div class="om-card-title">馬達推力 <small>綠＝正推、紅＝反推</small></div>
+        <div class="om-thrusts" id="om-thrusts"></div>
+      </div>
+    </div>
+
+    <div class="om-sticks" id="om-sticks">
+      <div class="om-stick" data-stick="left"><i></i><span>上升／航向</span></div>
+      <div class="om-attbtns">
+        <button data-hold="roll-">↶ 滾</button><button data-hold="roll+">滾 ↷</button>
+        <button data-hold="pitch-">↥ 俯</button><button data-hold="pitch+">俯 ↧</button>
+      </div>
+      <div class="om-stick" data-stick="right"><i></i><span>前後／左右</span></div>
+    </div>
+    <div class="om-keys">鍵盤：W/S 前後、A/D 左右、R/F 升降、Q/E 轉向、方向鍵 滾轉／俯仰（全驅動）、空白鍵 重設</div>
+  </main>
+
+  <aside class="om-help" id="om-help" hidden>
+    <div class="om-help-box">
+      <button class="om-close" id="om-help-close" aria-label="關閉">×</button>
+      <h2>為什麼一般四軸一定要傾斜？</h2>
+      <p>一般四軸的四顆螺旋槳都朝上，推力永遠沿著機身的「頭頂方向」。想往前飛，就必須把機身往前傾，讓一部分推力變成水平推力。所以<strong>「往哪飛」和「機身朝哪」是綁在一起的</strong>，這叫<strong>欠驅動</strong>（6 個自由度只有 4 個可以直接控制）。</p>
+      <h2>全驅動怎麼做到任意姿態？</h2>
+      <p>全驅動六軸的六顆馬達沿著機臂交錯傾斜（本模型 ±35°），而且螺旋槳可以正轉、反轉。六顆推力組合起來，可以在機身的<strong>任何方向</strong>產生力，也能同時產生任何力矩。用數學說：推力分配矩陣是 6×6 而且<strong>滿秩</strong>，力（3 個）與力矩（3 個）可以各自獨立決定。</p>
+      <ul>
+        <li><strong>不傾斜平移：</strong>直接產生水平力，機身保持水平（適合拍攝、檢測時鏡頭不晃）。</li>
+        <li><strong>側身 90° 懸停：</strong>機身側立，靠傾斜的螺旋槳同時托住重量與保持位置（可貼牆檢測、穿越窄縫）。</li>
+        <li><strong>倒飛與 720° 翻滾：</strong>翻轉過程中持續調整每顆馬達正反推，讓合力一直抵消重力，所以位置幾乎不動。</li>
+      </ul>
+      <h2>代價是什麼？</h2>
+      <p>傾斜的螺旋槳有一部分推力互相抵消，懸停比較耗電；馬達要能快速正反轉；飛控要即時解推力分配。右邊的推力長條可以看到：側身或倒飛時，部分馬達會變成反推（紅色）。</p>
+      <h2>操作</h2>
+      <p>左搖桿：上下＝升降、左右＝轉向。右搖桿：上下＝前後、左右＝左右平移。中間按鈕（全驅動）：按住滾轉或俯仰，機身會一直轉下去，放開就停在那個姿態。遊戲手把：LB／RB 滾轉、LT／RT 俯仰。</p>
+      <p class="om-small">本實驗室為教學模擬，概念參照公開的全驅動多旋翼研究；程式與模型由 FDE 自行撰寫。</p>
+    </div>
+  </aside>
+
+  <script type="module" src="./app.js?v=1"></script>
+</body>
+</html>
