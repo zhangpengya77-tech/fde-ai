@@ -1,0 +1,127 @@
+/* FDE-AI｜巡檢專案頁樣式（2026-11-27）。版面參照兩支巡檢教學影片：左側影像＋右側配置與結果。 */
+
+.insp-page { width: 100%; max-width: 1440px; margin: 0 auto; padding: 24px 32px 64px; color: #20293b; }
+.insp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
+.insp-head h1 { margin: 6px 0 4px; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+.insp-head .muted { max-width: 80ch; }
+.insp-section-title { margin: 28px 0 12px; font-size: 18px; }
+.insp-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.insp-spacer { flex: 1; }
+.insp-warn { color: #c92a2a; }
+.button.ghost { border-color: transparent; background: transparent; padding-left: 0; }
+
+/* 範本卡片 */
+.insp-template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.insp-template { position: relative; padding: 20px; border-radius: 12px; border: 1px solid #e5e9f0; background: #fff; }
+.insp-template--power { background: linear-gradient(135deg, #f1f8f5, #fff 60%); border-color: #b2dfcb; }
+.insp-template--wind { background: linear-gradient(135deg, #fff4e8, #fff 60%); border-color: #f5c99a; }
+.insp-template-badge { position: absolute; right: 18px; top: 14px; font-size: 30px; }
+.insp-template h2 { margin: 0 0 8px; font-size: 20px; display: flex; align-items: baseline; gap: 10px; }
+.insp-template h2 small { font-size: 13px; color: #66748a; font-weight: 500; }
+.insp-template p { color: #4b5568; margin: 0 0 12px; }
+.insp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.insp-chip { display: inline-flex; align-items: center; padding: 2px 9px; border: 1px solid #cbd3df; border-radius: 999px; font-size: 12px; background: #fff; }
+.insp-create { display: flex; gap: 8px; margin-top: 12px; }
+.insp-create input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #cbd3df; border-radius: 8px; }
+
+/* 專案卡片 */
+.insp-project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.insp-project { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.insp-project h3 { margin: 4px 0; font-size: 17px; }
+.insp-tag { display: inline-flex; align-items: center; align-self: flex-start; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #eef2ff; color: #3157d5; }
+.insp-tag--power { background: #e6f4ee; color: #1b7a52; }
+.insp-tag--wind { background: #fff0e0; color: #c2560b; }
+
+/* 統計列與分頁 */
+.insp-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.insp-stat { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.insp-stat span { font-size: 12px; color: #66748a; }
+.insp-stat strong { font-size: 22px; }
+.insp-stat small { color: #66748a; font-size: 12px; }
+.insp-tabs { display: flex; gap: 4px; border-bottom: 1px solid #e5e9f0; margin-bottom: 14px; }
+.insp-tabs button { border: 0; background: transparent; padding: 10px 14px; font-weight: 600; color: #66748a; border-bottom: 2px solid transparent; cursor: pointer; }
+.insp-tabs button.active { color: #1b7a52; border-bottom-color: #1b7a52; }
+
+/* 工作台：左主區＋右側欄 */
+.insp-workbench { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; }
+.insp-main, .insp-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.insp-viewer, .insp-table, .insp-validation, .insp-config, .insp-result, .insp-batch, .insp-compare, .insp-classes, .insp-tips, .insp-settings, .insp-record-list, .insp-record-detail { padding: 14px 16px; }
+.insp-viewer-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.insp-file { font-size: 12px; }
+.insp-toggle { display: inline-flex; border: 1px solid #cbd3df; border-radius: 8px; overflow: hidden; }
+.insp-toggle button { border: 0; padding: 4px 10px; background: #fff; cursor: pointer; font-size: 12px; }
+.insp-toggle button.active { background: #1b7a52; color: #fff; }
+.insp-stage { position: relative; height: 460px; background: #11161d; border-radius: 10px; overflow: auto; display: flex; align-items: center; justify-content: center; }
+.insp-stage--small { height: 340px; margin: 10px 0; }
+.insp-boxed { position: relative; display: inline-block; max-width: 100%; max-height: 100%; transform-origin: center; transition: transform .15s; }
+.insp-boxed img { display: block; max-width: 100%; max-height: 440px; }
+.insp-stage--small .insp-boxed img { max-height: 320px; }
+.insp-boxed svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.insp-zoom { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(255, 255, 255, .92); border-radius: 999px; }
+.insp-zoom button { border: 0; background: transparent; cursor: pointer; font-size: 15px; }
+.insp-done { position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .92); color: #1b7a52; font-size: 12px; }
+.insp-done--error { color: #c92a2a; }
+.insp-drop { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: #aab4c3; cursor: pointer; text-align: center; padding: 16px; }
+.insp-drop--small { height: 90px; border: 1.5px dashed #cbd3df; border-radius: 10px; color: #66748a; margin: 10px 0; }
+.insp-thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; }
+.insp-thumbs button { flex: 0 0 120px; border: 2px solid transparent; border-radius: 8px; padding: 0; background: #f4f6fa; cursor: pointer; overflow: hidden; }
+.insp-thumbs button.active { border-color: #1b7a52; }
+.insp-thumbs img { width: 100%; height: 66px; object-fit: cover; display: block; }
+.insp-thumbs span { display: block; font-size: 11px; padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-thumb-add { display: flex; align-items: center; justify-content: center; font-size: 24px; color: #8592a6; min-height: 86px; border: 1.5px dashed #cbd3df !important; }
+
+/* 表格 */
+.insp-page table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.insp-page th, .insp-page td { padding: 6px 8px; border-bottom: 1px solid #eef1f5; text-align: left; }
+.insp-page th { color: #66748a; font-weight: 600; background: #f8fafc; }
+.insp-record-list tr { cursor: pointer; }
+.insp-record-list tr.active td { background: #eef7f2; }
+.insp-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+
+/* 長條 */
+.insp-bar { display: grid; grid-template-columns: 140px 1fr 64px; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; }
+.insp-bar > div { height: 10px; background: #eef1f5; border-radius: 999px; overflow: hidden; }
+.insp-bar > div i { display: block; height: 100%; background: #2f9e44; border-radius: 999px; }
+.insp-bar b { text-align: right; }
+.insp-bar--thin { grid-template-columns: 1fr 64px; margin-top: 4px; }
+
+/* 右側配置與結果 */
+.insp-config { display: flex; flex-direction: column; gap: 10px; }
+.insp-config label, .insp-settings label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #4b5568; }
+.insp-config label b, .insp-settings label b { align-self: flex-end; margin-top: -18px; color: #20293b; }
+.insp-config select, .insp-batch select { padding: 7px 8px; border: 1px solid #cbd3df; border-radius: 8px; }
+.insp-big { padding: 10px; font-size: 15px; background: #1b7a52 !important; border-color: #1b7a52 !important; }
+.insp-result-big { display: grid; grid-template-columns: 1fr 1fr; text-align: center; margin: 6px 0 12px; }
+.insp-result-big b { display: block; font-size: 26px; }
+.insp-result-big span { font-size: 12px; color: #66748a; }
+.insp-class-row { display: grid; grid-template-columns: 18px 14px 1fr 80px 28px; align-items: center; gap: 6px; font-size: 13px; padding: 4px 0; cursor: pointer; }
+.insp-class-row small { grid-column: 3 / 6; color: #8592a6; font-size: 11px; margin-top: -4px; }
+.insp-class-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-mini { height: 7px; background: #eef1f5; border-radius: 999px; overflow: hidden; }
+.insp-mini i { display: block; height: 100%; border-radius: 999px; }
+
+/* 模型對比 */
+.insp-model-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.insp-model-card { padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.insp-model-card.active { border-color: #1b7a52; box-shadow: 0 0 0 2px #cfe9dc; }
+.insp-model-card b { font-size: 24px; color: #1b7a52; }
+.insp-metric { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eef1f5; font-size: 13px; }
+
+/* 資料與訓練 */
+.insp-data { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.insp-steps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.insp-step { padding: 14px; display: flex; flex-direction: column; gap: 8px; border-left: 4px solid #cbd3df; }
+.insp-step.done { border-left-color: #2f9e44; }
+.insp-tips ul { margin: 8px 0 0; padding-left: 18px; color: #4b5568; }
+
+/* 檢測記錄、批量、設定 */
+.insp-records { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.insp-record-list input { padding: 6px 8px; border: 1px solid #cbd3df; border-radius: 8px; }
+.insp-settings { display: flex; flex-direction: column; gap: 14px; max-width: 520px; }
+.insp-switch { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.insp-empty { padding: 40px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+@media (max-width: 1100px) {
+  .insp-workbench, .insp-records, .insp-data { grid-template-columns: 1fr; }
+  .insp-stats, .insp-steps { grid-template-columns: repeat(2, 1fr); }
+}

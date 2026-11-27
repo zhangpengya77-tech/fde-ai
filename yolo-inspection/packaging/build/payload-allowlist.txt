@@ -1,0 +1,11 @@
+FDE-AI-YOLO-Launcher.exe
+VERSION.txt
+BUILD_INFO.txt
+docs/student/*
+app/backend/app/**
+app/backend/alembic/**
+app/backend/alembic.ini
+app/backend/yolo11n.pt
+app/frontend/**
+runtime/.venv/**
+runtime/serve_frontend.py

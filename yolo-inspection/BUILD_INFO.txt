@@ -1,0 +1,17 @@
+Product=FDE-AI YOLO 視覺訓練平台－學員版
+FDE-AI-Student=1.0.0
+YoloWebAgentStarter=0.1.0
+GitCommit=be831edeb3e00fb5540dbff52a1f8af47b6c8890
+BuildUtc=2026-09-11T10:32:45.3157805Z
+Target=win-x64
+Python=3.12.13
+PyTorch=2.14.0+cu130
+TorchVision=0.29.0+cu130
+Ultralytics=8.4.115
+FastAPI=0.115.6
+Uvicorn=0.32.1
+RequirementsLockSHA256=B9B52C049BACDB7C3B62E2B1C7826B409FED2073ABA3C309F9ED5E3B9734C919
+BaselineModel=yolo11n.pt
+BaselineModelSHA256=0EBBC80D4A7680D14987A577CD21342B65ECFD94632BD9A8DA63AE6417644EE1
+RuntimeDependencies=Bundled; no WSL, Node.js, or system Python required
+CodeSigning=Unsigned development release

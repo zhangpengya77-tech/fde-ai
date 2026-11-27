@@ -1,0 +1,6 @@
+-r ../../backend/requirements.txt
+
+# Pin the AI runtime explicitly. The upstream requirements currently leave
+# these transitive versions open, which is unsuitable for an offline setup.
+torch==2.14.0
+torchvision==0.29.0

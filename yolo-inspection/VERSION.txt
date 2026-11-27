@@ -1,0 +1,2 @@
+YoloWebAgentStarter=0.1.0
+FDE-AI-Student=1.0.0
