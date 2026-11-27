@@ -111,7 +111,8 @@ export function control(ctrl, state, pilot) {
   const result = allocate(m, ctrl.allocator, force, torque);
   // 起飛前在地面且目標也在地面：關閉馬達
   if (state.landed && pilot.target[2] < 0.05) result.thrusts = result.thrusts.map(() => 0);
-  return { thrusts: result.thrusts, qd, forceWorld, saturated: result.saturated };
+  // tilts：傾轉四軸每顆馬達座要轉到的角度（一般四軸為 null）
+  return { thrusts: result.thrusts, tilts: result.tilts, qd, forceWorld, saturated: result.saturated };
 }
 
 export { qToMat };

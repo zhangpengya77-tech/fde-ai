@@ -27,7 +27,7 @@ const BASE = `http://127.0.0.1:${PORT}/live/omni/`;
 
 const results = []; const logs = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '　' + detail : ''}`); };
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ args: process.env.OM_SOFTGL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-gl=angle', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'] })   // 預設用實體 GPU（擬真畫面在軟體繪圖下只有 1～3 fps）;
 const watch = (p) => { p.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); }); };
 const missionState = (page) => page.evaluate(() => window.__omni.state.mission);
 /** 等關卡結束（成功或失敗），最多 timeoutMs */

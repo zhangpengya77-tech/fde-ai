@@ -1,119 +1,54 @@
-// FDE 全驅動飛行實驗室｜3D 畫面、操控輸入（鍵盤／觸控搖桿／遊戲手把）、關卡與 HUD
-// 物理與飛控在 core/（純 JS，node 可測）；這裡只負責畫面與輸入。
-// 座標轉換：模擬用 ENU（x 東、y 北、z 上），three.js 用 y 朝上 → three = (x, z, −y)。
+// FDE 全驅動飛行實驗室｜主程式：操控輸入（鍵盤／觸控搖桿／遊戲手把）、關卡、HUD、主迴圈
+// 物理與飛控在 core/（純 JS，node 可測）；擬真畫面在 scene.js。
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { DEG, eulerDeg, norm, tiltDeg } from "./core/math.js";
 import { makeModel, makeState, step } from "./core/vehicle.js";
 import { control, makeController, makePilot, presetTilt, updatePilot } from "./core/control.js";
 import { MISSIONS, makeMission, updateMission } from "./core/missions.js";
+import { buildDrone, buildGate, buildTarget, buildWorld, lowQuality, quatToThree, setupRenderer, toThree } from "./scene.js?v=5";
 
 const PHYS_DT = 1 / 400;
 const params = new URLSearchParams(location.search);
-const toThree = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
-const quatToThree = (q) => new THREE.Quaternion(q[1], q[3], -q[2], q[0]);
+const LOW = lowQuality();
 
 // ---------------- 場景 ----------------
 const stage = document.getElementById("om-stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.5 : 2));
+setupRenderer(renderer, LOW);
 stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x24384c);
-scene.fog = new THREE.Fog(0x24384c, 25, 80);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 300);
-// 相機貼近一點（飛行器只有約 0.8 公尺寬），手機直式再拉遠一些讓左右都看得到
-camera.position.set(-2.4, 3.1, 2.4);
+const world = buildWorld(scene, renderer, LOW);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.03, 900);
+// 相機在飛行器南側、略高於飛行器（約平視），往北看得到天空與湖面，像參照畫面的空拍視角
+// 注意：這是相對於「看點」的偏移（reset 時會把看點移到飛行器上方 LOOK_UP，相機跟著平移）
+camera.position.set(1.1, -0.3, 2.5);
+// 相機看的點比飛行器高一點（略仰視），畫面上半部是天空與湖岸，飛行器在中間偏下
+const LOOK_UP = new THREE.Vector3(0, 0.45, 0);
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
-orbit.maxPolarAngle = Math.PI * 0.49;
+orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.minDistance = 0.8;
+orbit.maxDistance = 25;
 
-scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x1b2530, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-sun.position.set(8, 14, 6);
-scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x2b3e2f, roughness: 1 }));
-ground.rotation.x = -Math.PI / 2;
-scene.add(ground);
-const grid = new THREE.GridHelper(120, 120, 0x6f8fa8, 0x3d5566);
-grid.position.y = 0.002;
-scene.add(grid);
-
-// 窄縫牆（slot 關卡）與目標點（noTilt 關卡）
 const gateGroup = new THREE.Group();
-scene.add(gateGroup);
 const targetGroup = new THREE.Group();
-scene.add(targetGroup);
-function buildGate(gate) {
-  gateGroup.clear();
-  const mat = new THREE.MeshStandardMaterial({ color: 0x3b5b7a, transparent: true, opacity: 0.42, depthWrite: false });   // 半透明，穿縫時看得到飛行器
-  const half = gate.width / 2, wall = 3, top = gate.frame + 1.1;
-  const box = (y0, y1, z0, z1) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, z1 - z0, y1 - y0), mat);
-    mesh.position.copy(toThree([gate.x, (y0 + y1) / 2, (z0 + z1) / 2]));
-    gateGroup.add(mesh);
-  };
-  box(half, wall, 0, top); box(-wall, -half, 0, top);            // 左右兩片牆
-  box(-half, half, 0, gate.zMin); box(-half, half, gate.zMax, top); // 窄縫上下
-  const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.12, gate.zMax - gate.zMin, gate.width)), new THREE.LineBasicMaterial({ color: 0x2fd0a0 }));
-  edge.position.copy(toThree([gate.x, 0, (gate.zMin + gate.zMax) / 2]));
-  gateGroup.add(edge);
-}
-function buildTarget(target) {
-  targetGroup.clear();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 40), new THREE.MeshBasicMaterial({ color: 0x2fd0a0 }));
-  ring.position.copy(toThree(target));
-  targetGroup.add(ring);
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(0.6, 40), new THREE.MeshBasicMaterial({ color: 0x1d6f57, transparent: true, opacity: 0.5 }));
-  pad.rotation.x = -Math.PI / 2;
-  pad.position.copy(toThree([target[0], target[1], 0.01]));
-  targetGroup.add(pad);
-}
+scene.add(gateGroup, targetGroup);
 
-// ---------------- 飛行器模型 ----------------
-const droneGroup = new THREE.Group();
-scene.add(droneGroup);
-let rotorMeshes = [];
-let arrows = [];
-function buildDrone(model) {
-  droneGroup.clear();
-  rotorMeshes = [];
-  arrows = [];
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.07, model.kind === "omni" ? 6 : 4), new THREE.MeshStandardMaterial({ color: 0x2b3f55, metalness: 0.3, roughness: 0.5 }));
-  droneGroup.add(body);
-  // 機頭標記（紅色）：看得出前方
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0xff5a5a }));
-  nose.rotation.z = -Math.PI / 2;
-  nose.position.copy(toThree([0.14, 0, 0]));
-  droneGroup.add(nose);
-  // 機腹標記（黃色）：倒飛時看得出上下
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshStandardMaterial({ color: 0xffd27a }));
-  belly.position.copy(toThree([0, 0, -0.05]));
-  droneGroup.add(belly);
-  const armMat = new THREE.MeshStandardMaterial({ color: 0x8aa0b6, metalness: 0.4, roughness: 0.4 });
-  model.rotors.forEach(({ r, n }, i) => {
-    const end = toThree(r);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, end.length(), 8), armMat);
-    arm.position.copy(end.clone().multiplyScalar(0.5));
-    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().normalize());
-    droneGroup.add(arm);
-    // 螺旋槳盤面：法線對準推力方向 n（全驅動會看到交錯傾斜）
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.008, 28), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2fd0a0 : 0x4c8bd6, transparent: true, opacity: 0.45 }));
-    disc.position.copy(end);
-    disc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(n).normalize());
-    droneGroup.add(disc);
-    rotorMeshes.push(disc);
-    const arrow = new THREE.ArrowHelper(toThree(n).normalize(), end, 0.2, 0x2fd0a0, 0.06, 0.04);
-    droneGroup.add(arrow);
-    arrows.push({ arrow, n: toThree(n).normalize(), origin: end });
-  });
+// 飛行器（換機型時重建）
+let drone = null;
+function setDrone(model) {
+  if (drone) scene.remove(drone.group);
+  drone = buildDrone(model);
+  scene.add(drone.group);
 }
 
 // 飛行軌跡
 const trailMax = 600;
 const trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(trailMax * 3), 3));
-const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x4c8bd6, transparent: true, opacity: 0.6 }));
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0x2b6fd6, transparent: true, opacity: 0.55 }));
 scene.add(trail);
 let trailCount = 0;
 function pushTrail(p) {
@@ -129,6 +64,7 @@ function pushTrail(p) {
 // ---------------- 模擬狀態 ----------------
 let mode = params.get("mode") === "quad" ? "quad" : "omni";
 let model, ctrl, state, pilot, mission = null, lastOut = null, startPoint = [0, 0, 2];
+let showArrows = false;
 
 function reset(start = startPoint) {
   startPoint = [...start];
@@ -139,11 +75,11 @@ function reset(start = startPoint) {
   pilot = makePilot(start);
   lastOut = null;
   trailCount = 0;
-  buildDrone(model);
-  const prev = droneGroup.position.clone();
-  droneGroup.position.copy(toThree(start));
-  camera.position.add(droneGroup.position.clone().sub(prev));
-  orbit.target.copy(droneGroup.position);
+  setDrone(model);
+  const target = toThree(start).add(LOOK_UP);
+  camera.position.add(target.clone().sub(orbit.target));
+  orbit.target.copy(target);
+  drone.group.position.copy(toThree(start));
 }
 
 function setMode(next) {
@@ -156,17 +92,17 @@ function setMode(next) {
 }
 
 function startMission(id) {
-  if (!id) { mission = null; gateGroup.clear(); targetGroup.clear(); reset([0, 0, 2]); renderMissionButtons(); return; }
-  mission = makeMission(id);
   gateGroup.clear(); targetGroup.clear();
-  if (mission.def.gate) buildGate(mission.def.gate);
-  if (mission.def.target) buildTarget(mission.def.target);
+  if (!id) { mission = null; reset([0, 0, 2]); renderMissionButtons(); return; }
+  mission = makeMission(id);
+  if (mission.def.gate) buildGate(gateGroup, mission.def.gate);
+  if (mission.def.target) buildTarget(targetGroup, mission.def.target);
   reset(mission.def.start);
   renderMissionButtons();
 }
 
 function preset(name) {
-  if (name === "reset") { reset(mission ? mission.def.start : [0, 0, 2]); if (mission) startMission(mission.def.id); return; }
+  if (name === "reset") { if (mission) startMission(mission.def.id); else reset([0, 0, 2]); return; }
   if (mode !== "omni") return;
   if (name === "flip720") { pilot.auto = { type: "roll", total: 720 * DEG, done: 0 }; return; }
   pilot.tiltQ = presetTilt(name);
@@ -275,7 +211,9 @@ function updateHud() {
   thrustBox.innerHTML = thrusts.map((f, i) => {
     const frac = Math.min(1, Math.abs(f) / model.fMax) * 50;
     const style = f >= 0 ? `left:50%;width:${frac}%;background:#2fd0a0` : `right:50%;width:${frac}%;background:#ff6b6b`;
-    return `<div class="om-thrust"><span>M${i + 1}</span><div class="bar"><i style="${style}"></i></div><b>${f.toFixed(1)}N</b></div>`;
+    // 傾轉四軸另外顯示每顆馬達座的傾轉角
+    const tilt = model.tilt && state.tilts ? ` ${(state.tilts[i] / DEG).toFixed(0)}°` : "";
+    return `<div class="om-thrust"><span>M${i + 1}</span><div class="bar"><i style="${style}"></i></div><b>${f.toFixed(1)}N${tilt}</b></div>`;
   }).join("");
   if (mission) {
     statusEl.className = `om-mission-status ${mission.status === "running" ? "" : mission.status}`;
@@ -299,24 +237,19 @@ function frame(now) {
   while (acc >= PHYS_DT) {
     updatePilot(pilot, input, PHYS_DT, model, state);
     lastOut = control(ctrl, state, pilot);
-    step(model, state, lastOut.thrusts, PHYS_DT);
+    step(model, state, lastOut.thrusts, PHYS_DT, lastOut.tilts);
     if (mission) updateMission(mission, model, state, PHYS_DT);
     acc -= PHYS_DT;
   }
-  // 更新 3D
-  const prev = droneGroup.position.clone();
-  droneGroup.position.copy(toThree(state.p));
-  droneGroup.quaternion.copy(quatToThree(state.q));
-  camera.position.add(droneGroup.position.clone().sub(prev));   // 相機跟著飛行器平移
-  orbit.target.copy(droneGroup.position);
-  const thrusts = state.thrusts || [];
-  arrows.forEach(({ arrow, n }, i) => {
-    const f = thrusts[i] || 0;
-    arrow.setDirection(f >= 0 ? n : n.clone().negate());
-    arrow.setLength(Math.max(0.02, Math.abs(f) * 0.035), 0.06, 0.04);
-    arrow.setColor(f >= 0 ? 0x2fd0a0 : 0xff6b6b);
-  });
-  rotorMeshes.forEach((disc, i) => { disc.material.opacity = 0.25 + Math.min(0.5, Math.abs(thrusts[i] || 0) / model.fMax); });
+  // 飛行器與相機：相機跟著平移（保留使用者自己轉的角度），稍微平滑
+  const pos = toThree(state.p);
+  drone.group.position.copy(pos);
+  drone.group.quaternion.copy(quatToThree(state.q));
+  const follow = pos.clone().add(LOOK_UP).sub(orbit.target).multiplyScalar(Math.min(1, dt * 8));
+  camera.position.add(follow);
+  orbit.target.add(follow);
+  drone.update(state.thrusts, state.tilts, dt, showArrows, model.fMax);
+  world.update(pos, dt);
   if ((hudTimer += dt) > 0.1) { hudTimer = 0; updateHud(); pushTrail(state.p); }
   orbit.update();
   renderer.render(scene, camera);
@@ -335,6 +268,7 @@ window.addEventListener("resize", resize);
 // ---------------- 介面事件 ----------------
 document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.preset)));
+document.getElementById("om-arrows").addEventListener("change", (e) => { showArrows = e.target.checked; });
 const help = document.getElementById("om-help");
 document.getElementById("om-help-btn").addEventListener("click", () => { help.hidden = false; });
 document.getElementById("om-help-close").addEventListener("click", () => { help.hidden = true; });

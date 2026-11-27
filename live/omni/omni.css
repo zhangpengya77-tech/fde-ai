@@ -26,6 +26,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .om-presets button, .om-missions button { border: 1px solid var(--line); background: #13202e; border-radius: 8px; padding: 7px 4px; font-size: 12.5px; }
 .om-presets button:disabled { opacity: .35; cursor: not-allowed; }
 .om-presets .om-accent { background: #133a30; border-color: var(--accent); }
+.om-toggle { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.om-toggle input { accent-color: var(--accent); }
 .om-note { margin: 8px 0 0; font-size: 12px; color: #ffd27a; line-height: 1.5; }
 .om-readout { font-size: 12.5px; line-height: 1.75; font-variant-numeric: tabular-nums; }
 .om-readout b { color: var(--accent); font-weight: 600; }
@@ -38,7 +40,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .om-progress { height: 6px; background: #1b2a3a; border-radius: 99px; overflow: hidden; margin-top: 6px; }
 .om-progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
 .om-thrusts { display: grid; gap: 4px; }
-.om-thrust { display: grid; grid-template-columns: 22px 1fr 44px; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.om-thrust { display: grid; grid-template-columns: 22px 1fr 76px; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
 .om-thrust .bar { position: relative; height: 9px; background: #1b2a3a; border-radius: 99px; overflow: hidden; }
 .om-thrust .bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #3c5268; }
 .om-thrust .bar i { position: absolute; top: 0; bottom: 0; border-radius: 99px; }

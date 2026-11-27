@@ -20,15 +20,16 @@ function fly(kind, seconds, { start = [0, 0, 3], inputFn = () => ({}), setup = (
   for (let t = 0; t < seconds; t += DT) {
     updatePilot(pilot, inputFn(t), DT, model, state);
     const out = control(ctrl, state, pilot);
-    step(model, state, out.thrusts, DT);
+    step(model, state, out.thrusts, DT, out.tilts);
     onStep(state, t, model);
   }
   return { model, state, pilot };
 }
 
-test("全驅動六軸的分配矩陣滿秩，可產生任何方向的力", () => {
+test("全向傾轉四軸的分配矩陣滿秩（6×8），可產生任何方向的力", () => {
   const model = makeModel("omni");
   const alloc = makeAllocator(model);
+  assert.equal(alloc.A[0].length, 8);
   const mg = model.mass * G;
   for (const force of [[0, 0, mg], [0, mg, 0], [mg, 0, 0], [0, 0, -mg]]) {
     const r = allocate(model, alloc, force, [0, 0, 0]);
