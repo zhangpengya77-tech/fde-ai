@@ -29,6 +29,8 @@ import { touchToStick, sticksToCommand, type StickXY } from '../phone/stick-math
 import { IDLE_LEFT, IDLE_RIGHT, TOUR, describeLeft, describeRight, tourSvg } from './touch-deck';
 import { subjectSvg } from './subject-diagram';
 import { PHYSICS_DT } from './session';
+import { GamepadInput } from '../input/gamepadInput.js';
+import { mountUsbPanel } from './usb-panel';
 import { CHALLENGES, ChallengeRun, FIELD_CAGE, challengeById, challengeSubject, type Challenge } from './challenges';
 
 // 2026-11-08：新增 demo（示範播放中：背景已試飛完成，畫面依時間播放，可暫停、變速、拖曳）
@@ -60,6 +62,10 @@ interface Prefs {
   captions: boolean;
   /** 2026-11-08：觸控搖桿（用這支手機的螢幕當搖桿；手機預設開） */
   touchSticks: boolean;
+  /** 2026-12-11：USB 遙控器（gamepadInput.js）；選到才啟用 */
+  usbPad: boolean;
+  /** 選 USB 遙控器之前是不是觸控搖桿（拔掉遙控器時回到這個模式） */
+  usbPrevTouch: boolean;
   /** 飛行引擎：WEB LITE（瀏覽器簡化物理）／PHYSICS PRO（本機 ArduPilot SITL） */
   engine: EngineKind;
   proBase: string;
@@ -73,6 +79,7 @@ const DEFAULT_PREFS: Prefs = {
   narration: true, rotorSound: true, captions: false,
   // 手機、平板（手指操作）預設開觸控搖桿；電腦預設用鍵盤
   touchSticks: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches,
+  usbPad: false, usbPrevTouch: false,
   engine: 'web_lite', proBase: 'http://127.0.0.1:8200', proToken: '',
 };
 
@@ -108,6 +115,7 @@ export function createReaApp(root: HTMLElement): ReaApp {
       </div>
       <div class="rea-hint" data-rea-hint></div>
       <div class="rea-caption" data-rea-caption hidden></div>
+      <div class="rea-usb-toast" data-rea-usb-toast role="status" hidden></div>
       <div class="rea-hud" data-rea-hud></div>
       <div class="rea-faults" data-rea-faults hidden>
         <button class="rea-chip" data-rea-fault="gps_loss">注入 GPS 異常</button>
@@ -165,7 +173,9 @@ export function createReaApp(root: HTMLElement): ReaApp {
           <button type="button" data-rea-input="touch">👆 觸控搖桿<small>用這支手機的螢幕飛</small></button>
           <button type="button" data-rea-input="keyboard">⌨️ 鍵盤<small>電腦 WASD＋QE／RF</small></button>
           <button type="button" data-rea-input="link">🔗 其他連線<small>USB 遙控器、另一支手機掃碼、原子筆、手勢</small></button>
+          <button type="button" data-rea-input="usb">🎮 USB 遙控器<small>插上遙控器，校正後即可飛</small></button>
         </div>
+        <div class="rea-usb" data-rea-usb hidden></div>
       </div>
       <div class="rea-tabs" role="tablist">
         <button role="tab" data-rea-tab="exam" aria-selected="true">考試科目</button>
@@ -249,6 +259,11 @@ export function createReaApp(root: HTMLElement): ReaApp {
   const input = new ExamInput();
   void input.start();
   const unmountLink = input.pen && input.phone ? mountFloatingLinkPanel(input.pen, input.phone, input.gesture ?? undefined) : () => undefined;
+  // 2026-12-11：USB 遙控器（獨立 adapter，只有選了「USB 遙控器」才採用它的輸出）
+  const usbPad = new GamepadInput();
+  usbPad.start();
+  const usbPanel = mountUsbPanel(root.querySelector<HTMLElement>('[data-rea-usb]')!, usbPad);
+  let usbToastTimer = 0;
 
   let phase: Phase = 'setup';
   let session: FlightEngine | null = null;
@@ -550,7 +565,11 @@ export function createReaApp(root: HTMLElement): ReaApp {
     $<HTMLInputElement>('[data-rea-narration]').checked = prefs.narration;
     $<HTMLInputElement>('[data-rea-rotor-sound]').checked = prefs.rotorSound;
     $<HTMLInputElement>('[data-rea-captions]').checked = prefs.captions;
-    root.querySelectorAll<HTMLElement>('[data-rea-input]').forEach((b) => b.classList.toggle('on', (b.dataset.reaInput === 'touch') === prefs.touchSticks && b.dataset.reaInput !== 'link'));
+    root.querySelectorAll<HTMLElement>('[data-rea-input]').forEach((b) => b.classList.toggle('on', prefs.usbPad
+      ? b.dataset.reaInput === 'usb'
+      : (b.dataset.reaInput === 'touch') === prefs.touchSticks && b.dataset.reaInput !== 'link' && b.dataset.reaInput !== 'usb'));
+    $('[data-rea-usb]').hidden = !prefs.usbPad;
+    if (prefs.usbPad) usbPanel.refresh();
     root.classList.toggle('rea-touchmode', prefs.touchSticks);
     $('[data-rea-deck]').hidden = !prefs.touchSticks;
     root.querySelectorAll<HTMLElement>('[data-rea-seg-mode] button').forEach((b) => b.classList.toggle('on', b.dataset.v === prefs.mode));
@@ -728,6 +747,14 @@ export function createReaApp(root: HTMLElement): ReaApp {
   root.querySelectorAll<HTMLElement>('[data-rea-input]').forEach((b) => b.addEventListener('click', () => {
     const v = b.dataset.reaInput;
     if (v === 'link') { openLinkPanel(); return; }
+    if (v === 'usb') {
+      if (!prefs.usbPad) prefs.usbPrevTouch = prefs.touchSticks;
+      prefs.usbPad = true;
+      prefs.touchSticks = false;
+      refreshAll();
+      return;
+    }
+    prefs.usbPad = false;
     prefs.touchSticks = v === 'touch';
     refreshAll();
     maybeTour();
@@ -923,6 +950,14 @@ export function createReaApp(root: HTMLElement): ReaApp {
       label = '觸控搖桿';
       // 成長日誌的操作方式欄位：用手機操作一律記為「手機遙控器」
       lastSource = { kind: 'adapter', label: '手機遙控器' };
+    }
+    // 2026-12-11：選了 USB 遙控器且已連線 → 改用 gamepadInput.js 的輸出（其他模式完全不經過這裡）
+    if (prefs.usbPad && usbPad.connected) {
+      cmd = usbPad.read();
+      label = 'USB 遙控器';
+      lastSource = { kind: 'adapter', label: '實體遙控器' };
+    } else if (prefs.usbPad) {
+      label = `${label}（等待 USB 遙控器）`;
     }
     if (src.textContent !== `輸入：${label}`) src.textContent = `輸入：${label}`;
     const now = $('[data-rea-input-now]');
@@ -1282,6 +1317,23 @@ export function createReaApp(root: HTMLElement): ReaApp {
     set($('[data-rea-stick-r]'), r);
   }
 
+  // 2026-12-11：拔掉 USB 遙控器 → 自動回到先前的操作方式。
+  // 拔掉的那一幀起 usbPad.connected 已是 false，pilotCommand 立刻改走原本的輸入（放開＝中立），不會沿用最後的打桿。
+  usbPad.onChange = (ev) => {
+    if (ev.type === 'disconnected' && prefs.usbPad) {
+      prefs.usbPad = false;
+      prefs.touchSticks = prefs.usbPrevTouch;
+      refreshAll();
+      const hint = $('[data-rea-usb-toast]');
+      hint.textContent = `USB 遙控器已拔除，已切回「${prefs.touchSticks ? '觸控搖桿' : '鍵盤'}」。`;
+      hint.hidden = false;
+      clearTimeout(usbToastTimer);
+      usbToastTimer = window.setTimeout(() => { hint.hidden = true; }, 5000);
+    } else if (prefs.usbPad) {
+      usbPanel.refresh();
+    }
+  };
+
   refreshAll();
   maybeTour();
   raf = requestAnimationFrame(frame);
@@ -1293,6 +1345,9 @@ export function createReaApp(root: HTMLElement): ReaApp {
       clearAttachObservation();
       window.removeEventListener('keydown', onKey);
       unmountLink();
+      usbPad.stop();
+      usbPanel.dispose();
+      clearTimeout(usbToastTimer);
       narrator.stop();
       rotor.dispose();
       scene.dispose();
