@@ -11,7 +11,7 @@ const PAD_ID = 'USB Joystick 0908A (Vendor: 0483 Product: 5750)';
 
 async function installPad(page: Page, plugged: boolean): Promise<void> {
   await page.addInitScript(([id, plugged]) => {
-    const pad = { id, index: 0, connected: true, mapping: '', timestamp: 0, axes: [0, 0, 0, 0, 0, 0, 0.5, -0.5], buttons: Array.from({ length: 12 }, () => ({ value: 0, pressed: false })) };
+    const pad = { id, index: 0, connected: true, mapping: '', timestamp: 0, axes: [0, 0, -1, 0.06, -1, -1, 0.5, -0.5], buttons: Array.from({ length: 12 }, () => ({ value: 0, pressed: false })) };
     const w = window as unknown as { __pad: typeof pad; __plugged: boolean; __plug: () => void; __unplug: () => void };
     w.__pad = pad;
     w.__plugged = plugged as boolean;
@@ -33,14 +33,35 @@ const setAxes = (page: Page, values: Record<number, number>) =>
 const hud = (page: Page, key: 'alt' | 'y') =>
   page.evaluate((k) => Number(document.querySelector<HTMLElement>('[data-rea-hud]')?.dataset[k] ?? 'NaN'), key);
 
-/** 校正精靈的一步：來回推到底，最後停在指定端點 */
-async function sweep(page: Page, axis: number, end: number): Promise<void> {
-  for (const v of [1, -1, 1, -1, end]) {
+/** 0908A（假設）：axis 0 右左右、1 右上下（往上為負）、2 油門（最低 -1，不回中）、3 左左右；4、5 停在 -1 */
+const IDLE = { 0: 0, 1: 0, 2: -1, 3: 0.06 };
+
+/** 三步校正：中立 2 秒 → 四個動作各推到底停住 → 畫圈後按完成 */
+async function calibrate(page: Page): Promise<void> {
+  await page.locator('[data-usb-calib]').click();
+  await expect(page.locator('[data-usb-wiz]')).toBeVisible();
+  await expect(page.locator('[data-usb-wiz-text]')).toContainText('第 1 步');
+  await setAxes(page, IDLE);
+  await expect(page.locator('[data-usb-wiz-text]')).toContainText('左手搖桿「往上推到最頂」', { timeout: 6000 });
+  await expect(page.locator('[data-usb-wiz-list]')).toContainText('axis 4');
+  const hold = async (axis: number, v: number, next: string) => {
     await setAxes(page, { [axis]: v });
-    await page.waitForTimeout(120);
+    await expect(page.locator('[data-usb-wiz-text]')).toContainText(next, { timeout: 5000 });
+  };
+  await hold(2, 1, '左手搖桿「往右打到底」'); // 油門推滿後留在頂端
+  await hold(3, 1, '右手搖桿「往上推到最頂」');
+  await setAxes(page, { 3: 0.06 });
+  await hold(1, -1, '右手搖桿「往右打到底」');
+  await setAxes(page, { 1: 0 });
+  await hold(0, 1, '第 3 步');
+  for (let k = 0; k < 40; k++) {
+    const a = k / 4;
+    await setAxes(page, { 0: Math.sin(a), 1: Math.cos(a), 2: Math.sin(a * 0.7), 3: Math.cos(a * 0.7) + 0.06 });
+    await page.waitForTimeout(90);
   }
-  await page.waitForTimeout(900); // 停住 0.6 秒自動進下一步
-  await setAxes(page, { [axis]: 0 });
+  await setAxes(page, IDLE);
+  await page.locator('[data-usb-wiz-finish]').click();
+  await expect(page.locator('[data-usb-wiz]')).toBeHidden();
 }
 
 test.describe('USB 遙控器（第四張卡片）', () => {
@@ -91,24 +112,16 @@ test.describe('USB 遙控器（第四張卡片）', () => {
     await expect(page.locator('[data-usb-dbg-val="7"]')).toHaveText('-0.50');
     await expect(page.locator('[data-usb-dbg-btns] span')).toHaveCount(12);
 
-    // 校正：左上下（axis 2，往上為 -1）、左左右（3）、右上下（1，往上為 -1）、右左右（0）
-    await page.locator('[data-usb-calib]').click();
-    await expect(page.locator('[data-usb-wiz]')).toBeVisible();
-    await expect(page.locator('[data-usb-wiz-text]')).toContainText('左搖桿「上下」');
-    await sweep(page, 2, -1);
-    await expect(page.locator('[data-usb-wiz-text]')).toContainText('左搖桿「左右」');
-    await sweep(page, 3, 1);
-    await expect(page.locator('[data-usb-wiz-text]')).toContainText('右搖桿「上下」');
-    await sweep(page, 1, -1);
-    await expect(page.locator('[data-usb-wiz-text]')).toContainText('右搖桿「左右」');
-    await sweep(page, 0, 1);
-    await expect(page.locator('[data-usb-wiz]')).toBeHidden();
+    await calibrate(page);
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fde_gamepad_map') ?? 'null'));
-    expect(saved).toMatchObject({
+    expect(saved.devices[`USB Joystick 0908A (Vendor: 0483 Product: 5750)`]).toMatchObject({
       calibrated: true,
-      stickMode: 'mode2',
-      axes: { lv: { index: 2, invert: true }, lh: { index: 3, invert: false }, rv: { index: 1, invert: true }, rh: { index: 0, invert: false } },
+      sticks: { lv: { axisIndex: 2, invert: false }, lh: { axisIndex: 3, invert: false }, rv: { axisIndex: 1, invert: true }, rh: { axisIndex: 0, invert: false } },
+      channels: { throttle: { axisIndex: 2 }, pitch: { axisIndex: 1, invert: true } },
     });
+    await expect(page.locator('[data-rea-usb]')).toHaveAttribute('data-usb-calibrated', '1');
+    // 不回中油門
+    await page.locator('[data-usb-throttle]').selectOption('absolute');
 
     // 飛：Mode 2，左上下＝油門（往上推 = axis 2 負值）
     await page.locator('[data-rea-pick="hover"]').click();
@@ -116,10 +129,17 @@ test.describe('USB 遙控器（第四張卡片）', () => {
     await page.locator('[data-rea-start]').click();
     await page.waitForTimeout(3300);
     await expect(page.locator('[data-rea-src]')).toHaveText('輸入：USB 遙控器');
-    await setAxes(page, { 2: -0.9 });
+    // 畫面打桿點：右邊置中、左邊在最下方（油門最低）
+    const dot = (sel: string) => page.locator(sel).evaluate((el) => ({ left: parseFloat((el as HTMLElement).style.left), top: parseFloat((el as HTMLElement).style.top) }));
+    await expect.poll(() => dot('[data-rea-stick-r]')).toEqual({ left: 50, top: 50 });
+    await expect.poll(() => dot('[data-rea-stick-l]')).toEqual({ left: 50, top: 50 }); // 油門還沒接管前顯示 0.5
+    await setAxes(page, { 2: 0 }); // 推到中間 → 接管
+    await page.waitForTimeout(200);
+    await setAxes(page, { 2: 0.9 });
     await page.waitForTimeout(1500);
     expect(await hud(page, 'alt')).toBeGreaterThan(1);
     const y0 = await hud(page, 'y');
+    await setAxes(page, { 2: 0 }); // 油門回中間＝保持高度
     await setAxes(page, { 1: -0.8 }); // 右搖桿往前
     await page.waitForTimeout(1200);
     expect(await hud(page, 'y')).toBeGreaterThan(y0 + 0.5);
@@ -161,10 +181,36 @@ test.describe('USB 遙控器（第四張卡片）', () => {
     await page.locator('[data-usb-mode]').selectOption('mode3');
     await page.locator('[data-usb-inv="rh"]').check();
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fde_gamepad_map') ?? 'null'));
-    expect(saved).toMatchObject({ throttleMode: 'absolute', stickMode: 'mode3', axes: { rh: { invert: true } } });
+    expect(saved).toMatchObject({ throttleMode: 'absolute', stickMode: 'mode3', devices: { [PAD_ID]: { sticks: { rh: { invert: true } } } } });
     await page.reload();
     await expect(page.locator('[data-rea-input="usb"]')).toHaveClass(/\bon\b/);
     await expect(page.locator('[data-usb-mode]')).toHaveValue('mode3');
     await expect(page.locator('[data-usb-throttle]')).toHaveValue('absolute');
+  });
+
+  test('已校正過的遙控器重新插上：自動切到 USB 遙控器；未校正的只提示', async ({ page }) => {
+    await installPad(page, false);
+    await page.goto('/?mode=exam&exam=0');
+    // 未校正：只提示，不切換
+    await page.evaluate(() => (window as unknown as { __plug: () => void }).__plug());
+    await expect(page.locator('[data-rea-usb-toast]')).toContainText('偵測到 USB 遙控器');
+    await expect(page.locator('[data-rea-input="keyboard"]')).toHaveClass(/\bon\b/);
+    await page.locator('[data-rea-usb-switch]').click();
+    await expect(page.locator('[data-rea-input="usb"]')).toHaveClass(/\bon\b/);
+    await expect(page.locator('[data-usb-wiz]')).toBeVisible();
+    await page.locator('[data-usb-wiz-cancel]').click();
+    // 寫入一份校正，切回鍵盤，拔掉再插 → 自動切換
+    await page.evaluate(() => {
+      const id = 'USB Joystick 0908A (Vendor: 0483 Product: 5750)';
+      const cal = (i: number, inv: boolean) => ({ axisIndex: i, min: -1, max: 1, center: 0, invert: inv });
+      localStorage.setItem('fde_gamepad_map', JSON.stringify({ version: 2, stickMode: 'mode2', throttleMode: 'absolute', deadzone: 0.05, devices: { [id]: { calibrated: true, sticks: { lv: cal(2, false), lh: cal(3, false), rv: cal(1, true), rh: cal(0, false) } } } }));
+    });
+    await page.reload();
+    await page.locator('[data-rea-input="keyboard"]').click();
+    await page.evaluate(() => (window as unknown as { __plug: () => void }).__plug());
+    await page.evaluate(() => (window as unknown as { __unplug: () => void }).__unplug());
+    await page.evaluate(() => (window as unknown as { __plug: () => void }).__plug());
+    await expect(page.locator('[data-rea-input="usb"]')).toHaveClass(/\bon\b/);
+    await expect(page.locator('[data-rea-usb-toast]')).toContainText('已切換到「USB 遙控器」');
   });
 });

@@ -29,7 +29,7 @@ import { touchToStick, sticksToCommand, type StickXY } from '../phone/stick-math
 import { IDLE_LEFT, IDLE_RIGHT, TOUR, describeLeft, describeRight, tourSvg } from './touch-deck';
 import { subjectSvg } from './subject-diagram';
 import { PHYSICS_DT } from './session';
-import { GamepadInput } from '../input/gamepadInput.js';
+import { GamepadInput, commandToSticks } from '../input/gamepadInput.js';
 import { mountUsbPanel } from './usb-panel';
 import { CHALLENGES, ChallengeRun, FIELD_CAGE, challengeById, challengeSubject, type Challenge } from './challenges';
 
@@ -1307,8 +1307,10 @@ export function createReaApp(root: HTMLElement): ReaApp {
     drawDeck(c);
     if (!prefs.showSticks || prefs.touchSticks) return;
     // 畫面上的搖桿以使用者選的手別呈現
-    const l = prefs.stickMode === 'mode2' ? { x: c.yaw, y: (c.throttle - 0.5) * 2 } : { x: c.yaw, y: c.pitch };
-    const r = prefs.stickMode === 'mode2' ? { x: c.roll, y: c.pitch } : { x: c.roll, y: (c.throttle - 0.5) * 2 };
+    let l = prefs.stickMode === 'mode2' ? { x: c.yaw, y: (c.throttle - 0.5) * 2 } : { x: c.yaw, y: c.pitch };
+    let r = prefs.stickMode === 'mode2' ? { x: c.roll, y: c.pitch } : { x: c.roll, y: (c.throttle - 0.5) * 2 };
+    // 2026-12-11：USB 遙控器生效時，依它自己的 Mode 畫校正後的邏輯通道（不讀原始 axes）
+    if (prefs.usbPad && usbPad.connected) ({ l, r } = commandToSticks(c, usbPad.settings.stickMode));
     const set = (el: HTMLElement, p: { x: number; y: number }) => {
       el.style.left = `${50 + p.x * 40}%`;
       el.style.top = `${50 - p.y * 40}%`;
@@ -1329,10 +1331,47 @@ export function createReaApp(root: HTMLElement): ReaApp {
       hint.hidden = false;
       clearTimeout(usbToastTimer);
       usbToastTimer = window.setTimeout(() => { hint.hidden = true; }, 5000);
+    } else if (ev.type === 'connected' && !prefs.usbPad) {
+      // 已在本機校正過的遙控器：自動切到「USB 遙控器」；沒校正過：提示切換並校正
+      if (usbPad.hasCalibration(ev.id)) {
+        prefs.usbPrevTouch = prefs.touchSticks;
+        prefs.usbPad = true;
+        prefs.touchSticks = false;
+        refreshAll();
+        showUsbToast(`偵測到已校正的遙控器，已切換到「USB 遙控器」。`, false);
+      } else {
+        showUsbToast(`偵測到 USB 遙控器：${ev.id}`, true);
+      }
     } else if (prefs.usbPad) {
       usbPanel.refresh();
     }
   };
+  // 開網頁時遙控器早已插著：start() 在設定 onChange 之前就連上了，這裡補發一次
+  if (usbPad.connected) usbPad.onChange({ type: 'connected', id: usbPad.id });
+  function showUsbToast(text: string, offer: boolean): void {
+    const hint = $('[data-rea-usb-toast]');
+    hint.innerHTML = '';
+    hint.append(text);
+    if (offer) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rea-usb-toast-btn';
+      b.dataset.reaUsbSwitch = '';
+      b.textContent = '切換並校正';
+      b.addEventListener('click', () => {
+        hint.hidden = true;
+        if (!prefs.usbPad) prefs.usbPrevTouch = prefs.touchSticks;
+        prefs.usbPad = true;
+        prefs.touchSticks = false;
+        refreshAll();
+        usbPanel.calibrate();
+      });
+      hint.append(' ', b);
+    }
+    hint.hidden = false;
+    clearTimeout(usbToastTimer);
+    usbToastTimer = window.setTimeout(() => { hint.hidden = true; }, offer ? 12000 : 5000);
+  }
 
   refreshAll();
   maybeTour();

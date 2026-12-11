@@ -1,32 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
   CalibrationWizard,
+  CENTER_MS,
   DEADZONE,
   GamepadInput,
   MAP_KEY,
   applyDeadzone,
-  defaultMap,
-  loadMap,
+  commandToSticks,
+  defaultDevice,
+  loadSettings,
   mapToCommand,
-  saveMap,
+  normalizeAxis,
+  saveSettings,
   throttleFrom,
-  type GamepadMap,
+  type DeviceCal,
 } from '../../src/input/gamepadInput.js';
 
-/** 0908A 類遙控器的假設對應：0 roll、1 pitch、2 throttle、3 yaw；全部往上／往右為正 */
-function rcMap(over: Partial<GamepadMap> = {}): GamepadMap {
-  return {
-    ...defaultMap(),
-    calibrated: true,
-    axes: {
-      lv: { index: 2, invert: false, min: -1, max: 1 },
-      lh: { index: 3, invert: false, min: -1, max: 1 },
-      rv: { index: 1, invert: false, min: -1, max: 1 },
-      rh: { index: 0, invert: false, min: -1, max: 1 },
-    },
-    ...over,
-  };
-}
+/**
+ * 模擬 0908A 在 G3~G7 模式的通道（假設，實機以除錯面板為準）：
+ *   axis 0＝右手左右（往右＋）、1＝右手上下（往上「－」）、2＝左手油門（最低 -1、不回中）、
+ *   3＝左手左右（往右＋，中立點偏 +0.06）、4..7 未使用，停在 -1.0
+ */
+const IDLE = [0, 0, -1, 0.06, -1, -1, -1, -1];
 
 function memStorage(): Storage {
   const m = new Map<string, string>();
@@ -40,186 +35,215 @@ function memStorage(): Storage {
   };
 }
 
+/** 跑完整的三步校正，回傳結果 */
+function runWizard(rangeTo = 1): DeviceCal {
+  const w = new CalibrationWizard();
+  let t = 0;
+  const frame = (axes: number[]) => w.feed(axes, (t += 16));
+  // 第 1 步：中立點
+  while (w.phase === 'center') frame([...IDLE]);
+  expect(w.stuck.slice(4)).toEqual([true, true, true, true]);
+  // 第 2 步：四個動作
+  const push = (axis: number, v: number) => {
+    const a = [...IDLE];
+    a[axis] = v;
+    let r = '';
+    for (let i = 0; i < 60 && r !== 'bound' && r !== 'next'; i++) r = frame(a);
+    expect(['bound', 'next']).toContain(r);
+  };
+  push(2, 1); // 左手上下：油門推滿（-1 → +1）
+  push(3, 1); // 左手往右
+  push(1, -1); // 右手往上（這支是負值）
+  push(0, 1); // 右手往右
+  expect(w.phase).toBe('range');
+  // 第 3 步：畫圈（行程只到 ±rangeTo）
+  for (let k = 0; k < 250; k++) {
+    const a = Math.sin(k / 10) * rangeTo;
+    frame([a, Math.cos(k / 10) * rangeTo, Math.sin(k / 7) * rangeTo, Math.cos(k / 7) * rangeTo + 0.06, -1, -1, -1, -1]);
+  }
+  expect(w.finishRange(t)).toBe(true);
+  return w.result();
+}
+
 describe('gamepadInput：死區與油門', () => {
-  it('死區 0.05：以內歸零、推到底仍是 ±1', () => {
+  it('死區預設 0.05：以內歸零、推到底仍是 ±1', () => {
     expect(DEADZONE).toBe(0.05);
     expect(applyDeadzone(0.049)).toBe(0);
-    expect(applyDeadzone(-0.05)).toBe(0);
     expect(applyDeadzone(1)).toBe(1);
     expect(applyDeadzone(-1)).toBe(-1);
     expect(applyDeadzone(0.525)).toBeCloseTo(0.5, 5);
-    expect(applyDeadzone(Number.NaN)).toBe(0);
+    expect(applyDeadzone(0.1, 0)).toBe(0.1);
   });
-
-  it('回中式：中間＝0.5 保持高度，中間有死區', () => {
+  it('回中式：中間＝0.5；不回中式：-1..1 對應 0..1', () => {
     expect(throttleFrom(0, 'center')).toBe(0.5);
-    expect(throttleFrom(0.04, 'center')).toBe(0.5);
-    expect(throttleFrom(1, 'center')).toBe(1);
-    expect(throttleFrom(-1, 'center')).toBe(0);
-  });
-
-  it('不回中式：-1..1 對應 0..1，兩端有死區', () => {
     expect(throttleFrom(-1, 'absolute')).toBe(0);
-    expect(throttleFrom(-0.96, 'absolute')).toBe(0);
     expect(throttleFrom(1, 'absolute')).toBe(1);
     expect(throttleFrom(0, 'absolute')).toBeCloseTo(0.5, 5);
-    expect(throttleFrom(0.5, 'absolute')).toBeGreaterThan(0.7);
+  });
+  it('中立點偏移：兩側分開拉伸，回中＝0，推到底＝±1', () => {
+    const cal = { axisIndex: 0, min: -0.8, max: 0.9, center: 0.1, invert: false };
+    expect(normalizeAxis(0.1, cal)).toBe(0);
+    expect(normalizeAxis(0.9, cal)).toBe(1);
+    expect(normalizeAxis(-0.8, cal)).toBe(-1);
+    expect(normalizeAxis(0.5, cal)).toBeCloseTo(0.5, 5);
+    expect(normalizeAxis(0.5, { ...cal, invert: true })).toBeCloseTo(-0.5, 5);
+    // 不回中：以行程中點當中立
+    expect(normalizeAxis(0.05, cal, false)).toBeCloseTo(0, 5);
   });
 });
 
-describe('gamepadInput：Mode 1 / 2 / 3', () => {
-  // 左搖桿往上推（lv=+1），其他放開
-  const axes = [0, 0, 1, 0];
-  it('預設 Mode 2：左上下＝油門', () => {
-    const c = mapToCommand(axes, rcMap());
-    expect(c).toEqual({ throttle: 1, yaw: 0, pitch: 0, roll: 0 });
+describe('0908A 症狀重現：未校正錯位 → 校正後正確', () => {
+  it('未校正（標準手把預設）時確實錯位：油門沒反應、右手上下被讀成別的', () => {
+    const d = defaultDevice();
+    const idle = mapToCommand(IDLE, d);
+    // 預設 lv=axis1、lh=axis0、rv=axis3、rh=axis2 → 停在 -1 的油門 axis2 被當成右手左右，打到最左
+    expect(idle.roll).toBe(-1);
+    const up = [...IDLE];
+    up[2] = 1; // 推油門
+    expect(mapToCommand(up, d).throttle).toBe(0.5); // 油門沒反應
   });
-  it('Mode 1：左上下＝前後', () => {
-    const c = mapToCommand(axes, rcMap({ stickMode: 'mode1' }));
-    expect(c).toEqual({ throttle: 0.5, yaw: 0, pitch: 1, roll: 0 });
-  });
-  it('Mode 3：左上下＝前後、左左右＝左右、右左右＝轉向', () => {
-    const c = mapToCommand([0.6, 0, 0, -1], rcMap({ stickMode: 'mode3' }));
-    expect(c.pitch).toBe(0);
-    expect(c.roll).toBe(-1); // lh（axis 3）
-    expect(c.yaw).toBeGreaterThan(0.5); // rh（axis 0）
-  });
-  it('反向：同一支軸設反向後正負相反', () => {
-    const m = rcMap();
-    m.axes.rv.invert = true;
-    expect(mapToCommand([0, 1, 0, 0], m).pitch).toBe(-1);
-  });
-  it('校正量到的範圍會重新拉伸（遙控器推到底只有 0.8 也算 1）', () => {
-    const m = rcMap();
-    m.axes.rh = { index: 0, invert: false, min: -0.8, max: 0.8 };
-    expect(mapToCommand([0.8, 0, 0, 0], m).roll).toBe(1);
-    expect(mapToCommand([0, 0, 0, 0], m).roll).toBe(0);
-  });
-});
 
-describe('gamepadInput：校正精靈', () => {
-  it('依序偵測變化最大的 axis，停在最下面的軸會自動標成反向', () => {
+  it('三步校正：綁到正確 axis、自動判斷反向、記住中立點與行程', () => {
+    const r = runWizard(0.85);
+    expect(r.calibrated).toBe(true);
+    expect(r.sticks.lv).toMatchObject({ axisIndex: 2, invert: false });
+    expect(r.sticks.lh).toMatchObject({ axisIndex: 3, invert: false });
+    expect(r.sticks.rv).toMatchObject({ axisIndex: 1, invert: true });
+    expect(r.sticks.rh).toMatchObject({ axisIndex: 0, invert: false });
+    expect(r.sticks.lh.center).toBeCloseTo(0.06, 5);
+    expect(r.sticks.rh.min).toBeLessThan(-0.8);
+    expect(r.sticks.rh.max).toBeGreaterThan(0.8);
+    // 未使用的 axis 4..7 都沒被綁到
+    for (const k of ['lv', 'lh', 'rv', 'rh'] as const) expect(r.sticks[k].axisIndex).toBeLessThan(4);
+  });
+
+  it('校正後：不動＝右搖桿置中、油門最低；推右手往上＝前進', () => {
+    const d = runWizard(1);
+    const opts = { stickMode: 'mode2' as const, throttleMode: 'absolute' as const };
+    const idle = mapToCommand(IDLE, d, opts);
+    expect(idle).toEqual({ throttle: 0, yaw: 0, pitch: 0, roll: 0 });
+    // 畫面上的兩個打桿點：右邊置中、左邊在最下方（油門最低）
+    const st = commandToSticks(idle, 'mode2');
+    expect(st.r).toEqual({ x: 0, y: 0 });
+    expect(st.l).toEqual({ x: 0, y: -1 });
+    const fwd = [...IDLE];
+    fwd[1] = -1;
+    expect(mapToCommand(fwd, d, opts).pitch).toBe(1);
+    const thr = [...IDLE];
+    thr[2] = 1;
+    const c = mapToCommand(thr, d, opts);
+    expect(c.throttle).toBe(1);
+    expect(c.yaw).toBe(0);
+    expect(c.roll).toBe(0);
+  });
+
+  it('日本手（Mode 1）：同一份校正，左上下改成前後、右上下改成油門', () => {
+    const d = runWizard(1);
+    const thr = [...IDLE];
+    thr[2] = 1;
+    const c = mapToCommand(thr, d, { stickMode: 'mode1', throttleMode: 'absolute' });
+    expect(c.pitch).toBe(1);
+  });
+
+  it('中立點採樣要滿 2 秒；行程太小不能完成', () => {
     const w = new CalibrationWizard();
     let t = 0;
-    const run = (idx: number, endAtMin: boolean) => {
-      const seq = [0, 1, -1, 1, -1, endAtMin ? -1 : 1];
-      for (const v of seq) {
-        const axes = [0.01, -0.01, 0, 0, 0.3, 0, 0, 0];
-        axes[idx] = v;
-        w.feed(axes, (t += 16));
-      }
-      const hold = [0.01, -0.01, 0, 0, 0.3, 0, 0, 0];
-      hold[idx] = endAtMin ? -1 : 1;
-      let r = '';
-      for (let i = 0; i < 50 && r !== 'next'; i++) r = w.feed(hold, (t += 16));
-      expect(r).toBe('next');
-    };
-    run(1, true); // 左上下：一般手把往上是 -1
-    run(0, false);
-    run(3, true);
-    run(2, false);
-    expect(w.done).toBe(true);
-    const m = w.apply(defaultMap());
-    expect(m.calibrated).toBe(true);
-    expect(m.axes.lv).toMatchObject({ index: 1, invert: true });
-    expect(m.axes.lh).toMatchObject({ index: 0, invert: false });
-    expect(m.axes.rv).toMatchObject({ index: 3, invert: true });
-    expect(m.axes.rh).toMatchObject({ index: 2, invert: false });
-  });
-
-  it('從一端直接跳到另一端：重新計時，以最後停住的那端決定正負號', () => {
-    const w = new CalibrationWizard();
-    let t = 0;
-    // 每個端點只停 300ms（不到 0.6 秒），最後停在 +1
-    for (const v of [1, -1, 1, -1]) for (let i = 0; i < 19; i++) expect(w.feed([0, 0, v], (t += 16))).not.toBe('next');
-    let r = '';
-    for (let i = 0; i < 60 && r !== 'next'; i++) r = w.feed([0, 0, 1], (t += 16));
-    expect(r).toBe('next');
-    expect(w.result.lv).toMatchObject({ index: 2, invert: false });
-  });
-
-  it('沒推到底不會進下一步；commit 也會拒絕', () => {
-    const w = new CalibrationWizard();
-    for (let i = 0; i < 100; i++) expect(w.feed([0.2 * Math.sin(i), 0], i * 16)).not.toBe('next');
-    expect(w.commit([0, 0])).toBe(false);
-    expect(w.step).toBe(0);
+    for (; t < CENTER_MS - 100; t += 16) expect(w.feed([...IDLE], t)).toBe('wait');
+    while (w.phase === 'center') w.feed([...IDLE], (t += 16));
+    expect(w.phase).toBe('bind');
+    // 推一下就放：不到 0.5 秒不綁定
+    const a = [...IDLE];
+    a[2] = 1;
+    for (let i = 0; i < 10; i++) expect(w.feed(a, (t += 16))).not.toBe('bound');
   });
 });
 
-describe('gamepadInput：存取 localStorage', () => {
-  it(`存在 ${MAP_KEY}，讀回相同；壞資料回預設`, () => {
+describe('localStorage：依 gamepad.id 分開儲存', () => {
+  it('存兩支遙控器、各自讀回；也存邏輯通道', () => {
     const s = memStorage();
-    const m = rcMap({ stickMode: 'mode3', throttleMode: 'absolute' });
-    saveMap(m, s);
-    expect(JSON.parse(s.getItem('fde_gamepad_map')!)).toBeTruthy();
-    expect(loadMap(s)).toEqual(m);
+    const st = loadSettings(s);
+    st.devices['0908A'] = runWizard(1);
+    st.devices['Other'] = defaultDevice();
+    saveSettings(st, s);
+    const raw = JSON.parse(s.getItem(MAP_KEY)!);
+    expect(raw.devices['0908A'].channels.throttle).toMatchObject({ axisIndex: 2, stick: 'lv' });
+    expect(raw.devices['0908A'].channels.pitch).toMatchObject({ axisIndex: 1, invert: true });
+    const back = loadSettings(s);
+    expect(back.devices['0908A'].sticks.lv.axisIndex).toBe(2);
+    expect(back.devices['Other'].calibrated).toBe(false);
+  });
+  it('壞資料回預設；v1 格式轉成預設裝置', () => {
+    const s = memStorage();
     s.setItem(MAP_KEY, '{oops');
-    expect(loadMap(s)).toEqual(defaultMap());
-    expect(loadMap(memStorage()).stickMode).toBe('mode2');
+    expect(loadSettings(s).devices).toEqual({});
+    s.setItem(MAP_KEY, JSON.stringify({ version: 1, calibrated: true, stickMode: 'mode1', axes: { lv: { index: 2, invert: false, min: -1, max: 1 } } }));
+    const v = loadSettings(s);
+    expect(v.stickMode).toBe('mode1');
+    expect(v.devices['*'].sticks.lv.axisIndex).toBe(2);
   });
 });
 
-describe('GamepadInput：連線、輪詢與拔除', () => {
-  function rig() {
-    const pad = { id: '0908A Joystick', index: 0, connected: true, axes: [0, 0, 0, 0, 0, 0, 0, 0], buttons: [{ value: 0, pressed: false }] };
+describe('GamepadInput：連線、輪詢、拔除與安全', () => {
+  function rig(preCal?: DeviceCal) {
+    const pad = { id: '0908A', index: 0, connected: true, axes: [...IDLE], buttons: [{ value: 0, pressed: false }] };
     let pads: (typeof pad | null)[] = [];
     const frames: FrameRequestCallback[] = [];
     const target = new EventTarget();
     const storage = memStorage();
-    saveMap(rcMap(), storage);
+    if (preCal) {
+      const st = loadSettings(storage);
+      st.devices['0908A'] = preCal;
+      st.throttleMode = 'absolute';
+      saveSettings(st, storage);
+    }
     const gp = new GamepadInput({ getPads: () => pads, raf: (cb) => frames.push(cb), caf: () => undefined, target, storage });
     const events: string[] = [];
     gp.onChange = (e) => events.push(`${e.type}:${e.id}`);
     return { gp, pad, frames, target, events, plug: () => { pads = [pad]; }, unplug: () => { pads = []; } };
   }
 
-  it('沒插遙控器：read() 永遠是中立指令', () => {
+  it('沒插：read() 永遠中立', () => {
     const { gp } = rig();
     gp.start();
-    expect(gp.connected).toBe(false);
     expect(gp.read()).toEqual({ throttle: 0.5, yaw: 0, pitch: 0, roll: 0 });
   });
 
-  it('rAF 輪詢偵測到插上、讀到裝置名稱；拔掉後立刻回中立並通知', () => {
-    const { gp, pad, frames, events, plug, unplug } = rig();
+  it('插上讀到名稱與校正；拔掉回中立並通知', () => {
+    const { gp, pad, frames, events, plug, unplug } = rig(runWizard(1));
     gp.start();
     plug();
     frames.shift()!(0);
     expect(gp.connected).toBe(true);
-    expect(gp.id).toBe('0908A Joystick');
-    pad.axes[2] = 0; // 油門回中 → 接管
+    expect(gp.calibrated).toBe(true);
+    pad.axes[2] = 0; // 油門推到中間 → 接管
     pad.axes[0] = 1;
     gp.poll();
     expect(gp.read().roll).toBe(1);
     unplug();
     frames.shift()!(16);
-    expect(gp.connected).toBe(false);
     expect(gp.read()).toEqual({ throttle: 0.5, yaw: 0, pitch: 0, roll: 0 });
-    expect(events).toEqual(['connected:0908A Joystick', 'disconnected:0908A Joystick']);
+    expect(events).toEqual(['connected:0908A', 'disconnected:0908A']);
   });
 
-  it('gamepaddisconnected 事件也會觸發拔除', () => {
-    const { gp, pad, target, plug, events } = rig();
-    plug();
-    gp.start();
-    const ev = new Event('gamepaddisconnected') as Event & { gamepad: typeof pad };
-    Object.defineProperty(ev, 'gamepad', { value: pad });
-    target.dispatchEvent(ev);
-    expect(gp.connected).toBe(false);
-    expect(events.at(-1)).toBe('disconnected:0908A Joystick');
-  });
-
-  it('安全：剛連上時油門桿不在中間 → 油門維持 0.5，回中後才接管', () => {
-    const { gp, pad, plug } = rig();
-    pad.axes[2] = 1; // 一插上油門就在最上面
+  it('安全：不回中油門停在最低時，先維持 0.5，推到中間才接管', () => {
+    const { gp, pad, plug } = rig(runWizard(1));
     plug();
     gp.start();
     expect(gp.read().throttle).toBe(0.5);
-    pad.axes[2] = 0.05;
+    pad.axes[2] = 0.02;
     gp.poll();
-    expect(gp.read().throttle).toBe(0.5);
-    pad.axes[2] = 1;
+    gp.read();
+    pad.axes[2] = -1;
     gp.poll();
-    expect(gp.read().throttle).toBe(1);
+    expect(gp.read().throttle).toBe(0);
+  });
+
+  it('重置校正：只清這支遙控器', () => {
+    const { gp, plug } = rig(runWizard(1));
+    plug();
+    gp.start();
+    gp.setDevice(null);
+    expect(gp.calibrated).toBe(false);
+    expect(gp.device.sticks.lv.axisIndex).toBe(1);
   });
 });

@@ -19,3 +19,12 @@
 - `npx vitest run`：940 passed（新增 16 個）。
 - Playwright `tests/browser/usb-gamepad.spec.ts`：5 passed。
 - 既有 `rea-exam.spec.ts`＋`gamepad.spec.ts` 修改前後結果相同（12 passed、2 skipped；「看示範 30 倍」在雲端軟體繪圖逾時，修改前後都同樣失敗）。
+
+## v2（2026-12-11 下午）：第三方加密狗校正重構
+針對 0908A 8ch（G3~G7 模式）回報的軸錯位、中立點偏移、方向反轉：
+- 三步校正：①中立點採樣 2 秒（標出停在 ±1 的未用通道）②逐軸綁定（相對中立點變化最大的 axis，依推動方向自動判斷反向）③畫圈記錄 min/max。
+- 換算：中立點兩側分別依 min/max 拉伸；不回中油門以行程中點為中立；死區可調（預設 0.05）。
+- 儲存：`fde_gamepad_map` 依 `gamepad.id` 分開，每支遙控器存 `sticks`（實體軸）與 `channels`（目前 Mode 下的油門／轉向／前後／左右：axisIndex、min、max、center、invert）。
+- 畫面打桿點：USB 遙控器生效時，依它的 Mode 畫校正後的邏輯通道，不讀原始 axes。
+- 插上已校正過的遙控器（含開網頁時已插著）→ 自動切到「USB 遙控器」；未校正的跳提示「切換並校正」。
+- 除錯面板：axes 0～7 進度條＋數值，並標出每個 axis 目前綁定的功能。
