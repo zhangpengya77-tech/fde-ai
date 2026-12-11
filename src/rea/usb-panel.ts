@@ -101,7 +101,9 @@ export function mountUsbPanel(box: HTMLElement, gp: GamepadInput): UsbPanel {
     if (gp.connected) {
       html += gp.calibrated
         ? '<br><span class="okish">已套用這支遙控器的校正。</span>'
-        : '<br><span class="warn">這支遙控器尚未校正：第三方加密狗的通道順序常不標準，請先按「校正搖桿」。</span>';
+        : gp.usable
+          ? '<br><span class="warn">尚未校正：目前用標準手把對應，建議按「校正搖桿」。</span>'
+          : '<br><span class="warn">這支遙控器尚未校正：第三方加密狗的通道順序常不標準，<b>校正前不會控制無人機</b>（保持停懸），請先按「校正搖桿」。</span>';
     }
     if (st.innerHTML !== html) st.innerHTML = html;
     $<HTMLSelectElement>('[data-usb-throttle]').value = gp.settings.throttleMode;

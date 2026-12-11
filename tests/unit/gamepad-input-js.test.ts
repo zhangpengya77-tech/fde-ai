@@ -238,6 +238,21 @@ describe('GamepadInput：連線、輪詢、拔除與安全', () => {
     expect(gp.read().throttle).toBe(0);
   });
 
+  it('非標準手把未校正：輸出中立（不讓錯位的對應控制無人機）；標準手把可直接用', () => {
+    const { gp, pad, plug } = rig();
+    pad.axes[0] = 1;
+    plug();
+    gp.start();
+    expect(gp.connected).toBe(true);
+    expect(gp.usable).toBe(false);
+    expect(gp.read()).toEqual({ throttle: 0.5, yaw: 0, pitch: 0, roll: 0 });
+    const std = rig();
+    (std.pad as { mapping?: string }).mapping = 'standard';
+    std.plug();
+    std.gp.start();
+    expect(std.gp.usable).toBe(true);
+  });
+
   it('重置校正：只清這支遙控器', () => {
     const { gp, plug } = rig(runWizard(1));
     plug();

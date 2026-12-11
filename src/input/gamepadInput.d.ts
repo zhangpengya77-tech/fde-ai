@@ -78,6 +78,8 @@ export class GamepadInput {
   onChange: ((ev: { type: 'connected' | 'disconnected'; id: string }) => void) | null;
   readonly device: DeviceCal;
   readonly calibrated: boolean;
+  readonly usable: boolean;
+  mapping: string;
   hasCalibration(id: string): boolean;
   start(): void;
   stop(): void;

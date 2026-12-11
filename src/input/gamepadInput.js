@@ -359,6 +359,7 @@ export class GamepadInput {
     this.connected = false;
     this.id = '';
     this.index = -1;
+    this.mapping = '';
     this.axes = [];
     this.buttons = [];
     this.throttleArmed = false;
@@ -398,6 +399,7 @@ export class GamepadInput {
     this.connected = true;
     this.id = pad.id;
     this.index = pad.index;
+    this.mapping = pad.mapping ?? '';
     this.throttleArmed = false;
     this._copy(pad);
     this.onChange?.({ type: 'connected', id: this.id });
@@ -458,9 +460,15 @@ export class GamepadInput {
     return readSticks(this.axes, this.device, this.settings);
   }
 
-  /** 目前的指令；沒連線＝中立 */
+  /**
+   * 能不能直接用預設對應：瀏覽器回報 standard mapping 的一般手把可以；
+   * 第三方加密狗（mapping 空白、通道順序不標準）要先校正，否則輸出中立，避免錯位亂飛。
+   */
+  get usable() { return this.connected && (this.calibrated || !!this.settings.devices['*']?.calibrated || this.mapping === 'standard'); }
+
+  /** 目前的指令；沒連線或尚未校正（非標準手把）＝中立 */
   read() {
-    if (!this.connected) return { ...NEUTRAL };
+    if (!this.usable) return { ...NEUTRAL };
     const cmd = mapToCommand(this.axes, this.device, this.settings);
     if (!this.throttleArmed) {
       const v = this.sticks()[throttleStickOf(this.settings.stickMode)];
